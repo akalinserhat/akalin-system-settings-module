@@ -50,7 +50,7 @@ import { OzellikTanimlari } from '../subModules/OzellikTanimlari';
 import { DepolarVeSubeler } from '../subModules/DepolarVeSubeler';
 import { KargoFirmalari } from '../subModules/KargoFirmalari';
 import { BarkodYonetimi } from '../subModules/BarkodYonetimi';
-import { KasaListesiPage } from '../subModules/KasaHesaplari';
+// Harici modül ayarları ModuleRegistry.settingsModules üzerinden dinamik olarak yüklenir
 import { BankaHesaplariPage, BankaAyarlari } from '../subModules/BankaHesaplari';
 import { TuketiciKredisiFirmalari } from '../subModules/TuketiciKredisiFirmalari';
 import { GelirGiderKartlariList } from '../subModules/GelirGiderKartlari';
@@ -160,13 +160,6 @@ const coreModules: SystemSettingModule[] = [
     name: 'Belge Ayarları', 
     desc: 'Sipariş, fatura ve irsaliyeler için otomatik seri/numara ve onay kuralları',
     icon: <FileText size={24} />,
-    hideHeader: true
-  },
-  { 
-    id: 'KasaHesaplari', 
-    name: 'Kasa Hesapları', 
-    desc: 'Nakit kasa hesapları, devir bakiyeleri ve kasa hareket yönetimi',
-    icon: <Vault size={24} />,
     hideHeader: true
   },
   { 
@@ -328,7 +321,6 @@ const SistemAyarlari = () => {
     else if (mod.id === 'HizmetGruplari') content = <UrunGruplari tur={2} />;
     else if (mod.id === 'Birimler') content = <Birimler />;
     else if (mod.id === 'OzellikTanimlari') content = <OzellikTanimlari />;
-    else if (mod.id === 'KasaHesaplari') content = <KasaListesiPage />;
     else if (mod.id === 'Banka') {
       return (
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
@@ -363,7 +355,7 @@ const SistemAyarlari = () => {
     // Eğer modül BaseListPage tabanlı bir liste ise doğrudan render et (çünkü BaseListPage artık kendi surface-card penceresini ve başlığını yönetmektedir)
     const listBasedModules = [
       'DepolarVeSubeler', 'VergiVeKDV', 'ParaBirimleri', 'Markalar', 
-      'Birimler', 'OzellikTanimlari', 'KasaHesaplari', 'BankaHesaplari', 
+      'Birimler', 'OzellikTanimlari', 'BankaHesaplari', 
       'TuketiciKredisiFirmalari', 'GelirGiderKartlari', 'RolVeYetkiler',
       'Kullanicilar', 'KullanicilarVePersonel',
       'FiyatListesiTanimlari', 'UrunGruplari', 'HizmetGruplari', 'BarkodYonetimi', 'KargoFirmalari'
@@ -387,6 +379,9 @@ const SistemAyarlari = () => {
   };
 
   const modules = useMemo(() => {
+    const normalizeKey = (value?: string): string =>
+      (value || '').trim().toLowerCase().replace(/[-_\s]/g, '');
+
     const filteredCore = coreModules.filter(m => {
       const requiredMod = MODULE_REQUIREMENT_MAP[m.id];
       if (requiredMod) {
@@ -394,7 +389,29 @@ const SistemAyarlari = () => {
       }
       return true;
     });
-    return [...filteredCore, ...(registeredSettingModules as unknown as SystemSettingModule[]), ...dinamikAyarlar];
+
+    const deduplicated: SystemSettingModule[] = [];
+    const seenKeys = new Set<string>();
+
+    const appendUnique = (mod: SystemSettingModule) => {
+      if (!mod) return;
+      const idKey = normalizeKey(mod.id);
+      const bilesenKey = normalizeKey(mod.bilesenId);
+
+      if ((idKey && seenKeys.has(idKey)) || (bilesenKey && seenKeys.has(bilesenKey))) {
+        return;
+      }
+
+      if (idKey) seenKeys.add(idKey);
+      if (bilesenKey) seenKeys.add(bilesenKey);
+      deduplicated.push(mod);
+    };
+
+    filteredCore.forEach(appendUnique);
+    (registeredSettingModules as unknown as SystemSettingModule[]).forEach(appendUnique);
+    dinamikAyarlar.forEach(appendUnique);
+
+    return deduplicated;
   }, [registry, registeredSettingModules, dinamikAyarlar]);
 
   return (

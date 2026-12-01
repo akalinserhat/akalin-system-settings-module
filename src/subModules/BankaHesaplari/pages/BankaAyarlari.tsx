@@ -3,11 +3,11 @@
  * Banka Hesapları ve POS Tanımları bölümlerini "Banka" üst başlığı altında BaseSystemPage şablonunda sunar.
  */
 
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
 import { Landmark, CreditCard } from 'lucide-react';
-import { BaseSystemPage, SystemSettingModule } from '@akalin/ui';
+import { BaseSystemPage, SystemSettingModule, useHeaderApi } from '@akalin/ui';
 import { PosCihazlari } from '@akalin/bank_module';
 import BankaHesaplariPage from './BankaHesaplariPage';
 
@@ -16,6 +16,7 @@ const BankaAyarlari: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { moduleId } = useParams<{ moduleId?: string }>();
+  const { setHeaderBreadcrumbOptions } = useHeaderApi() || {};
 
   const queryCategory = searchParams.get('kategori');
 
@@ -44,6 +45,44 @@ const BankaAyarlari: React.FC = () => {
       navigate('/ayarlar/sistem-ayarlari');
     }
   }, [selectedCategory, moduleId, setSearchParams, navigate]);
+
+  useEffect(() => {
+    if (!setHeaderBreadcrumbOptions) return;
+
+    if (selectedCategory === 'banka-hesaplari') {
+      setHeaderBreadcrumbOptions({
+        subTrail: [
+          {
+            label: t('Banka_baslik', 'Banka'),
+            onClick: handleBack,
+          },
+          {
+            label: t('BankaHesaplari_baslik', 'Banka Hesapları'),
+            active: true,
+          },
+        ],
+      });
+    } else if (selectedCategory === 'pos-tanimlari') {
+      setHeaderBreadcrumbOptions({
+        subTrail: [
+          {
+            label: t('Banka_baslik', 'Banka'),
+            onClick: handleBack,
+          },
+          {
+            label: t('PosTanimlari_baslik', 'POS Tanımları'),
+            active: true,
+          },
+        ],
+      });
+    } else {
+      setHeaderBreadcrumbOptions(null);
+    }
+
+    return () => {
+      setHeaderBreadcrumbOptions(null);
+    };
+  }, [selectedCategory, setHeaderBreadcrumbOptions, handleBack, t]);
 
   const handleModuleClick = useCallback(
     (id: string) => {

@@ -59,10 +59,12 @@ const submoduleMap: Record<string, { label: string; path: string }> = {
   'kasa-hesaplari': { label: 'Kasa Hesapları', path: '/ayarlar/sistem-ayarlari/KasaHesaplari' },
   'Banka': { label: 'Banka', path: '/ayarlar/sistem-ayarlari/Banka' },
   'banka': { label: 'Banka', path: '/ayarlar/sistem-ayarlari/Banka' },
-  'BankaHesaplari': { label: 'Banka Hesapları', path: '/ayarlar/sistem-ayarlari/BankaHesaplari' },
-  'banka-hesaplari': { label: 'Banka Hesapları', path: '/ayarlar/sistem-ayarlari/BankaHesaplari' },
-  'PosCihazlari': { label: 'POS Cihazları', path: '/ayarlar/sistem-ayarlari/PosCihazlari' },
-  'pos-cihazlari': { label: 'POS Cihazları', path: '/ayarlar/sistem-ayarlari/PosCihazlari' },
+  'BankaHesaplari': { label: 'Banka Hesapları', path: '/ayarlar/sistem-ayarlari/Banka?kategori=banka-hesaplari' },
+  'banka-hesaplari': { label: 'Banka Hesapları', path: '/ayarlar/sistem-ayarlari/Banka?kategori=banka-hesaplari' },
+  'PosCihazlari': { label: 'POS Tanımları', path: '/ayarlar/sistem-ayarlari/Banka?kategori=pos-tanimlari' },
+  'pos-cihazlari': { label: 'POS Tanımları', path: '/ayarlar/sistem-ayarlari/Banka?kategori=pos-tanimlari' },
+  'PosTanimlari': { label: 'POS Tanımları', path: '/ayarlar/sistem-ayarlari/Banka?kategori=pos-tanimlari' },
+  'pos-tanimlari': { label: 'POS Tanımları', path: '/ayarlar/sistem-ayarlari/Banka?kategori=pos-tanimlari' },
   'TuketiciKredisiFirmalari': { label: 'Tüketici Kredisi Firmaları', path: '/ayarlar/sistem-ayarlari/TuketiciKredisiFirmalari' },
   'tuketici-kredisi-firmalari': { label: 'Tüketici Kredisi Firmaları', path: '/ayarlar/sistem-ayarlari/TuketiciKredisiFirmalari' },
   'GelirGiderKartlari': { label: 'Gelir / Gider Kartları', path: '/ayarlar/sistem-ayarlari/GelirGiderKartlari' },
@@ -306,8 +308,19 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
               label = recordTitle;
               recordTitleUsed = true;
             } else if (known) {
+              if (['BankaHesaplari', 'banka-hesaplari', 'PosCihazlari', 'pos-cihazlari', 'PosTanimlari', 'pos-tanimlari'].includes(subSeg)) {
+                const bankaLabel = t('Banka_baslik', 'Banka');
+                if (!items.some(it => it.label === bankaLabel)) {
+                  items.push({
+                    label: bankaLabel,
+                    onClick: () => navigate('/ayarlar/sistem-ayarlari/Banka')
+                  });
+                }
+              }
               label = t(known.label);
               redirectPath = known.path;
+            } else if (subSeg === 'komisyon-belgeleri') {
+              label = t('PosKomisyonBelgeleri_baslik', 'Komisyon Belgeleri');
             } else if (subSeg === 'kural' || subSeg === 'kurallar') {
               label = t('auto_kampanya_kurallari', 'Kampanya Kuralları');
             } else if (subSeg === 'yeni') {
@@ -398,12 +411,36 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
         } else if (seg === 'yeni') label = isDocumentPath(currentPath) ? t('auto_yeni_belge', 'Yeni Belge') : t('Yeni Kayıt');
         else if (seg === 'duzenle') label = t('Düzenle');
         else if (seg === 'ayarlar') {
-          const hasSubsequentSubmodule = segments.slice(idx + 1).some(s => submoduleMap[s] || s === 'sistem-ayarlari');
+          const hasSubsequentSubmodule = segments.slice(idx + 1).some(s => submoduleMap[s] || s === 'sistem-ayarlari' || (s === 'bankalar' && segments[idx + 2] === 'hesaplar'));
           if (hasSubsequentSubmodule) {
             return;
           }
           label = t('Ayarlar');
           redirectPath = '/ayarlar/sistem-ayarlari';
+        }
+        else if (seg === 'bankalar' && segments[idx + 1] === 'hesaplar') {
+          const sistemAyarlariLabel = t('Sistem Ayarları');
+          if (!items.some(it => it.label === sistemAyarlariLabel)) {
+            const sistemTanimlarLabel = t('Sistem & Tanımlar');
+            if (!items.some(it => it.label === sistemTanimlarLabel)) {
+              items.push({
+                label: sistemTanimlarLabel
+              });
+            }
+            items.push({
+              label: sistemAyarlariLabel,
+              onClick: () => navigate('/ayarlar/sistem-ayarlari')
+            });
+          }
+          label = t('Banka_baslik', 'Banka');
+          redirectPath = '/ayarlar/sistem-ayarlari/Banka';
+        }
+        else if (seg === 'hesaplar' && segments[idx - 1] === 'bankalar') {
+          label = t('BankaHesaplari_baslik', 'Banka Hesapları');
+          redirectPath = '/ayarlar/sistem-ayarlari/Banka?kategori=banka-hesaplari';
+        }
+        else if (seg === 'hareketler' && currentPath.includes('/bankalar/hesaplar/')) {
+          label = t('hesap_hareketleri', 'Hesap Hareketleri');
         }
         else if (seg === 'sistem-ayarlari') {
           const sistemTanimlarLabel = t('Sistem & Tanımlar');

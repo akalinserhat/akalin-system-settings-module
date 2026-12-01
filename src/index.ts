@@ -68,8 +68,7 @@ export * from './subModules/VeriAktarimi/services/MigrationService';
 export * from './subModules/DepolarVeSubeler';
 export * from './subModules/DepolarVeSubeler/services/SubelerService';
 
-// SubModules - Finans & Kart Entegrasyonları (Kasa, Banka, Markalar, Birimler, vb.)
-export * from './subModules/KasaHesaplari';
+// SubModules - Finans & Kart Entegrasyonları (Banka, Markalar, Birimler, vb.)
 export * from './subModules/BankaHesaplari';
 export * from './subModules/BarkodYonetimi';
 export * from './subModules/RolVeYetkiler';

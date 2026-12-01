@@ -24,7 +24,6 @@ export const KdvFormPage = lazy(() => import('./subModules/VergiVeKdv').then(m =
 export const TuketiciKredisiFirmasiFormPage = lazy(() => import('./subModules/TuketiciKredisiFirmalari').then(m => ({ default: m.TuketiciKredisiFirmasiFormPage })));
 export const TuketiciKredisiKomisyonBelgesiFormPage = lazy(() => import('./subModules/TuketiciKredisiFirmalari').then(m => ({ default: m.TuketiciKredisiKomisyonBelgesiFormPage })));
 export const FiyatListesiTanimFormPage = lazy(() => import('./subModules/FiyatListesiTanimlari').then(m => ({ default: m.FiyatListesiTanimFormPage })));
-export const KasaListesiPage = lazy(() => import('./subModules/KasaHesaplari').then(m => ({ default: m.KasaListesiPage })));
 export const BankaHesaplariPage = lazy(() => import('./subModules/BankaHesaplari').then(m => ({ default: m.BankaHesaplariPage })));
 export const MigrationHubPage = lazy(() => import('./subModules/VeriAktarimi').then(m => ({ default: m.MigrationHubPage })));
 export const DepoFormPage = lazy(() => import('./subModules/DepolarVeSubeler').then(m => ({ default: m.DepoFormPage })));
@@ -84,7 +83,6 @@ export const createSystemSettingsModule = (
       { path: '/ayarlar/sistem-ayarlari/TuketiciKredisiFirmalari/:tuketiciKredisiFirmasiId/komisyon-belgeleri/duzenle/:id', element: React.createElement(withProvider(TuketiciKredisiKomisyonBelgesiFormPage)), title: 'Komisyon Belgesi Düzenle' },
       { path: '/ayarlar/sistem-ayarlari/fiyat-listesi-tanimlari/yeni', element: React.createElement(withProvider(FiyatListesiTanimFormPage)), title: 'Yeni Fiyat Listesi Tanımı' },
       { path: '/ayarlar/sistem-ayarlari/fiyat-listesi-tanimlari/duzenle/:id', element: React.createElement(withProvider(FiyatListesiTanimFormPage)), title: 'Fiyat Listesi Tanımı Düzenle' },
-      { path: '/finans/kasalar/liste', element: React.createElement(withProvider(KasaListesiPage)), title: 'Kasa Listesi' },
       { path: '/ayarlar/bankalar/hesaplar', element: React.createElement(withProvider(BankaHesaplariPage)), title: 'Banka Hesapları' },
       { path: '/ayarlar/veri-aktarimi', element: React.createElement(withProvider(MigrationHubPage)), title: 'Veri Aktarım Merkezi' },
       { path: '/araclar/veri-aktarimi', element: React.createElement(withProvider(MigrationHubPage)), title: 'Veri Aktarım Merkezi' },
