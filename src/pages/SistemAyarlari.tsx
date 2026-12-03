@@ -58,7 +58,6 @@ import { BelgeAyarlari } from '../subModules/BelgeAyarlari';
 import { GuvenlikAyarlari } from '../subModules/GuvenlikAyarlari';
 import { KartAyarlari } from '../subModules/KartAyarlari';
 import { FiyatListeTanimlariCardView } from '../subModules/FiyatListesiTanimlari';
-import { UygulamaEntegrasyonlari } from '../subModules/UygulamaEntegrasyonlari';
 import { MigrationHubPage } from '../subModules/VeriAktarimi';
 import { GenelAyarlar } from '../subModules/GenelAyarlar';
 import { CariModulAyarlari } from '@akalin/customer_module';
@@ -200,13 +199,6 @@ const coreModules: SystemSettingModule[] = [
     hideHeader: true 
   },
   { 
-    id: 'UygulamaEntegrasyonlari', 
-    name: 'Uygulama Entegrasyonları', 
-    desc: 'E-Dönüşüm (e-Fatura, e-İrsaliye), SMS, kargo ve harici servisler',
-    icon: <Blocks size={24} />,
-    hideHeader: true
-  },
-  { 
     id: 'VeriAktarimi', 
     name: 'Veri Aktarım Merkezi', 
     desc: 'Excel veya eski muhasebe yazılımlarından toplu cari ve ürün verilerini aktarın',
@@ -305,13 +297,6 @@ const SistemAyarlari = () => {
     }
     else if (mod.id === 'VergiVeKDV') content = <KdvAyarlari />;
     else if (mod.id === 'ParaBirimleri') content = <ParaBirimleri />;
-    else if (mod.id === 'UygulamaEntegrasyonlari') {
-      return (
-        <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-          <UygulamaEntegrasyonlari />
-        </div>
-      );
-    }
     else if (mod.id === 'VeriAktarimi') return <MigrationHubPage />;
     else if (mod.id === 'BelgeAyarlari') content = <BelgeAyarlari />;
     else if (mod.id === 'GuvenlikAyarlari') content = <GuvenlikAyarlari />;
