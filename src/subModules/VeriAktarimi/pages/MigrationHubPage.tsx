@@ -1071,7 +1071,7 @@ const MigrationHubPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="migration-source-grid flex-1">
+            <div className="migration-source-grid">
               {/* Standart Excel */}
               <div 
                 className={`migration-source-card ${sourceType === MigrationSourceType.Excel ? 'active' : ''}`}
