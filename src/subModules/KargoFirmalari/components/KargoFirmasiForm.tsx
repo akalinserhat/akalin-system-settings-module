@@ -32,7 +32,8 @@ import {
   PhoneInput, 
   EmailInput,
   AdresSeciciForm, 
-  AdresInput, 
+  AcikAdresAutocomplete,
+  type AcikAdresHierarchyPatch,
   BaseSwitch, 
   CancelButton, 
   PageLoader,
@@ -453,26 +454,32 @@ export default function KargoFirmasiForm({
       icon: <MapPin size={18} />,
       content: (
         <div className="dynamic-form-fields-container">
-          <AdresInput
-            value={{
-              adresIsmi: formData.adres?.adresIsmi || '',
-              ilId: formData.adres?.ilId ?? null,
-              ilAdi: formData.adres?.ilAdi || '',
-              ilceId: formData.adres?.ilceId ?? null,
-              ilceAdi: formData.adres?.ilceAdi || '',
-              acikAdres: formData.adres?.acikAdres || ''
-            }}
-            onChange={(val) => {
+          <AcikAdresAutocomplete
+            label={t('auto_acik_adres', 'Açık Adres')}
+            value={formData.adres?.acikAdres || ''}
+            ilId={formData.adres?.ilId ?? null}
+            ilAdi={formData.adres?.ilAdi || null}
+            ilceId={formData.adres?.ilceId ?? null}
+            ilceAdi={formData.adres?.ilceAdi || null}
+            onChange={(text) => {
               setFormData(prev => ({
                 ...prev,
                 adres: {
                   ...prev.adres,
-                  adresIsmi: val.adresIsmi || '',
-                  ilId: val.ilId ?? null,
-                  ilAdi: val.ilAdi || '',
-                  ilceId: val.ilceId ?? null,
-                  ilceAdi: val.ilceAdi || '',
-                  acikAdres: val.acikAdres || ''
+                  acikAdres: text
+                }
+              }));
+            }}
+            onSelectHierarchy={(patch: AcikAdresHierarchyPatch) => {
+              setFormData(prev => ({
+                ...prev,
+                adres: {
+                  ...prev.adres,
+                  ilId: patch.adresIlId !== undefined ? patch.adresIlId : (prev.adres?.ilId ?? null),
+                  ilAdi: patch.ilAdi !== undefined ? (patch.ilAdi || '') : (prev.adres?.ilAdi || ''),
+                  ilceId: patch.adresIlceId !== undefined ? patch.adresIlceId : (prev.adres?.ilceId ?? null),
+                  ilceAdi: patch.ilceAdi !== undefined ? (patch.ilceAdi || '') : (prev.adres?.ilceAdi || ''),
+                  acikAdres: patch.adres
                 }
               }));
             }}
