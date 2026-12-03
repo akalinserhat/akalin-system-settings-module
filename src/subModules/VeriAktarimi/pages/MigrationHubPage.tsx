@@ -326,6 +326,11 @@ const MigrationHubPage: React.FC = () => {
     const toastId = toast.loading(t('Yedek dosyası inceleniyor ve veritabanı ortamı hazırlanıyor... (Gerekirse Docker otomatik başlatılacaktır)'));
     try {
       const summary = await migrationService.inspectBackup(file);
+      if (summary && summary.success === false) {
+        const failMsg = summary.message || summary.Message || t('Yedek dosyası açılırken hata oluştu.');
+        toast.error(failMsg, { id: toastId });
+        return false;
+      }
       setAbakusSummary(summary);
       await fetchContainerStatus();
       setShowUploadForm(false);
@@ -342,7 +347,10 @@ const MigrationHubPage: React.FC = () => {
       );
       return true;
     } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || t('Yedek dosyası açılırken hata oluştu.');
+      const isTimeout = err?.code === 'ECONNABORTED' || String(err?.message || '').toLowerCase().includes('timeout');
+      const msg = isTimeout
+        ? t('Yedek yükleme/container hazırlama işlemi zaman aşımına uğradı (5 dk). Lütfen Docker Desktop durumunu ve API loglarını kontrol edin.')
+        : (err?.response?.data?.message || err?.response?.data?.Message || err?.message || t('Yedek dosyası açılırken hata oluştu.'));
       toast.error(msg, { id: toastId });
       return false;
     } finally {
