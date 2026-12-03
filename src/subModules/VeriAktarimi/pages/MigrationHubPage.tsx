@@ -49,7 +49,7 @@ import {
   FileText
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { BaseWizardPage, WizardStep, BaseButton, Modal, MigrationFieldCard, useModulGate } from '@akalin/ui';
+import { BaseWizardPage, WizardStep, BaseButton, Modal, MigrationFieldCard } from '@akalin/ui';
 import { 
   MigrationSourceType, 
   MigrationEntityType, 
@@ -70,7 +70,6 @@ import { migrationService } from '../services/MigrationService';
 const MigrationHubPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { isActive: isModulActive, isChecking: isModulChecking } = useModulGate('MOD_VERI_AKTARIMI');
 
   const excelFileInputRef = useRef<HTMLInputElement>(null);
   const abakusFileInputRef = useRef<HTMLInputElement>(null);
@@ -1032,19 +1031,6 @@ const MigrationHubPage: React.FC = () => {
     }));
   };
 
-
-  if (!isModulChecking && isModulActive === false) {
-    return (
-      <div className="surface-card p-32 text-center rounded-16 flex flex-col items-center justify-center gap-16 m-16">
-        <div className="text-secondary text-base">
-          {t('auto_veri_aktarim_merkezi_pasif', 'Veri Aktarım Merkezi modülü firmanız için aktif değildir.')}
-        </div>
-        <BaseButton variant="secondary" onClick={() => navigate('/ayarlar/sistem-ayarlari')}>
-          {t('auto_sistem_ayarlarina_don', 'Sistem Ayarlarına Dön')}
-        </BaseButton>
-      </div>
-    );
-  }
 
   return (
     <div className="flex-1 flex flex-col min-h-0">

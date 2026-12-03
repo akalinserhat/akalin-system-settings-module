@@ -216,7 +216,6 @@ const coreModules: SystemSettingModule[] = [
 ];
 
 const MODULE_REQUIREMENT_MAP: Record<string, string> = {
-  'VeriAktarimi': 'MOD_VERI_AKTARIMI',
   'DepolarVeSubeler': 'MOD_DEPO_SUBE',
   'KargoFirmalari': 'MOD_KARGO',
 };
