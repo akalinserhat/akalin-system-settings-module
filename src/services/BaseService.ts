@@ -2,9 +2,11 @@ import { httpClient } from './httpClient';
 
 export class BaseService<TDto, TCreateDto = Partial<TDto>, TUpdateDto = Partial<TDto>> {
     protected endpoint: string;
+    protected basePath: string;
 
     constructor(endpoint: string) {
         this.endpoint = endpoint;
+        this.basePath = endpoint;
     }
 
     async getAll(params?: Record<string, any>): Promise<TDto[]> {
