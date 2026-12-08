@@ -7,7 +7,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
-import { Building2, MapPin, Map as MapIcon, Trash2 } from 'lucide-react';
+import { Building2, MapPin, Map as MapIcon, Pencil, Trash2 } from 'lucide-react';
 import {
   BaseCardPage,
   BaseInput,
@@ -293,6 +293,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
   const [hizmetRows, setHizmetRows] = useState<HizmetBolgeRow[]>(() =>
     groupHizmetBolgeleriToRows(formData.hizmetBolgeleri)
   );
+  const [editingRegionUid, setEditingRegionUid] = useState<string | null>(null);
 
   const [locationNames, setLocationNames] = useState<{ ilAdi: string | null; ilceAdi: string | null }>(() => {
     const src = initialData || routeState?.item;
@@ -585,6 +586,17 @@ const DepoForm: React.FC<DepoFormProps> = ({
     }
   };
 
+  const focusRegionInput = (idx: number) => {
+    requestAnimationFrame(() => {
+      const targetRow = regionListRef.current?.querySelector(`[data-hizmet-index="${idx}"]`);
+      const textarea = targetRow?.querySelector('textarea') as HTMLTextAreaElement | null;
+      if (textarea) {
+        textarea.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        textarea.focus();
+      }
+    });
+  };
+
   const handleAddEmptyHizmetRegion = () => {
     const newUid = `hb-new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const nextIndex = hizmetRows.length;
@@ -595,15 +607,13 @@ const DepoForm: React.FC<DepoFormProps> = ({
         bolge: { ...EMPTY_ACIK_ADRES_BOLGE }
       }
     ]);
+    setEditingRegionUid(newUid);
+    focusRegionInput(nextIndex);
+  };
 
-    requestAnimationFrame(() => {
-      const targetRow = regionListRef.current?.querySelector(`[data-hizmet-index="${nextIndex}"]`);
-      const textarea = targetRow?.querySelector('textarea') as HTMLTextAreaElement | null;
-      if (textarea) {
-        textarea.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        textarea.focus();
-      }
-    });
+  const handleStartEditRegion = (uid: string, idx: number) => {
+    setEditingRegionUid(uid);
+    focusRegionInput(idx);
   };
 
   const handleRegionBolgeChange = (idx: number, nextBolge: AcikAdresBolgeValue) => {
@@ -618,6 +628,10 @@ const DepoForm: React.FC<DepoFormProps> = ({
   };
 
   const handleRemoveRegionRow = (idx: number) => {
+    const removedUid = hizmetRows[idx]?._uid;
+    if (removedUid && editingRegionUid === removedUid) {
+      setEditingRegionUid(null);
+    }
     setHizmetRows(prev => {
       const updated = [...prev];
       updated.splice(idx, 1);
@@ -812,11 +826,12 @@ const DepoForm: React.FC<DepoFormProps> = ({
               hizmetRows.map((row, idx) => {
                 const b = row.bolge;
                 const ozetText = b.ozet || buildBolgeOzet(b);
+                const isRowEditing = editingRegionUid === row._uid;
                 return (
                   <div
                     key={row._uid}
                     data-hizmet-index={idx}
-                    className="depo-region-item depo-region-item-editable"
+                    className={`depo-region-item ${isRowEditing ? 'depo-region-item-editable' : ''}`}
                   >
                     <div className="depo-region-item-header">
                       <div className="flex items-center gap-12 min-w-0">
@@ -827,22 +842,38 @@ const DepoForm: React.FC<DepoFormProps> = ({
                           {ozetText || t('yeni_hizmet_bolgesi', 'Yeni Hizmet Bölgesi')}
                         </span>
                       </div>
-                      <BaseButton
-                        type="button"
-                        variant="ghost"
-                        className="text-danger p-8"
-                        icon={<Trash2 size={18} />}
-                        title={t('auto_sil', 'Sil')}
-                        onClick={() => handleRemoveRegionRow(idx)}
-                      />
+                      <div className="flex items-center gap-4 shrink-0">
+                        {!isRowEditing && (
+                          <BaseButton
+                            type="button"
+                            variant="ghost"
+                            className="text-secondary p-8"
+                            icon={<Pencil size={16} />}
+                            title={t('auto_duzenle', 'Düzenle')}
+                            onClick={() => handleStartEditRegion(row._uid, idx)}
+                          />
+                        )}
+                        <BaseButton
+                          type="button"
+                          variant="ghost"
+                          className="text-danger p-8"
+                          icon={<Trash2 size={18} />}
+                          title={t('auto_sil', 'Sil')}
+                          onClick={() => handleRemoveRegionRow(idx)}
+                        />
+                      </div>
                     </div>
 
-                    <AcikAdresAutocomplete
-                      adresModu="bolge"
-                      bolgeValue={b}
-                      onBolgeChange={(nextBolge) => handleRegionBolgeChange(idx, nextBolge)}
-                      rows={2}
-                    />
+                    {isRowEditing && (
+                      <AcikAdresAutocomplete
+                        adresModu="bolge"
+                        displayMode="edit"
+                        bolgeValue={b}
+                        onBolgeChange={(nextBolge) => handleRegionBolgeChange(idx, nextBolge)}
+                        onComplete={() => setEditingRegionUid(prev => (prev === row._uid ? null : prev))}
+                        rows={2}
+                      />
+                    )}
                   </div>
                 );
               })
