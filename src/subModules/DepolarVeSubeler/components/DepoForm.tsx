@@ -59,9 +59,9 @@ interface HizmetBolgeRow {
 
 const normalizeHizmetBolgeleri = (list: any[]) =>
   (list || [])
-    .filter((hb) => Boolean(hb?.ilId))
+    .filter((hb) => Boolean(hb))
     .map((hb) => ({
-      ilId: Number(hb.ilId),
+      ilId: hb.ilId ? Number(hb.ilId) : null,
       ilceId: hb.ilceId ? Number(hb.ilceId) : null,
       mahalleId: hb.mahalleId ? Number(hb.mahalleId) : null,
       caddeSokakId: hb.caddeSokakId ? Number(hb.caddeSokakId) : null
@@ -72,7 +72,15 @@ const groupHizmetBolgeleriToRows = (list: any[]): HizmetBolgeRow[] => {
   const groups = new Map<string, AcikAdresBolgeValue>();
 
   for (const hb of list) {
-    if (!hb?.ilId) continue;
+    if (!hb) continue;
+    if (!hb.ilId) {
+      groups.set('tum:iller', {
+        ...EMPTY_ACIK_ADRES_BOLGE,
+        tumIller: true
+      });
+      continue;
+    }
+
     const ilId = Number(hb.ilId);
     const ilAdi = hb.ilAdi || `#${ilId}`;
     const ilceId = hb.ilceId ? Number(hb.ilceId) : null;
@@ -93,11 +101,7 @@ const groupHizmetBolgeleriToRows = (list: any[]): HizmetBolgeRow[] => {
 
     if (!groups.has(groupKey)) {
       groups.set(groupKey, {
-        iller: [],
-        ilceler: [],
-        mahalleler: [],
-        caddeSokaklar: [],
-        ozet: ''
+        ...EMPTY_ACIK_ADRES_BOLGE
       });
     }
 
@@ -116,13 +120,30 @@ const groupHizmetBolgeleriToRows = (list: any[]): HizmetBolgeRow[] => {
     }
   }
 
-  return Array.from(groups.entries()).map(([key, bolge], idx) => ({
-    _uid: `hb-grp-${key}-${idx}`,
-    bolge: {
-      ...bolge,
-      ozet: buildBolgeOzet(bolge)
+  return Array.from(groups.entries()).map(([key, rawBolge], idx) => {
+    const bolge: AcikAdresBolgeValue = { ...rawBolge };
+    if (!bolge.tumIller) {
+      if (bolge.iller.length === 1 && bolge.ilceler.length === 0) {
+        bolge.tumIlceler = true;
+      } else if (bolge.iller.length === 1 && bolge.ilceler.length === 1 && bolge.mahalleler.length === 0) {
+        bolge.tumMahalleler = true;
+      } else if (
+        bolge.iller.length === 1 &&
+        bolge.ilceler.length === 1 &&
+        bolge.mahalleler.length === 1 &&
+        bolge.caddeSokaklar.length === 0
+      ) {
+        bolge.tumCaddeSokaklar = true;
+      }
     }
-  }));
+    return {
+      _uid: `hb-grp-${key}-${idx}`,
+      bolge: {
+        ...bolge,
+        ozet: buildBolgeOzet(bolge)
+      }
+    };
+  });
 };
 
 const flattenHizmetRowsToBolgeler = (rows: HizmetBolgeRow[], includeNames: boolean): any[] => {
@@ -130,7 +151,7 @@ const flattenHizmetRowsToBolgeler = (rows: HizmetBolgeRow[], includeNames: boole
   const seen = new Set<string>();
 
   const pushUnique = (item: any) => {
-    const key = `${item.ilId}:${item.ilceId ?? ''}:${item.mahalleId ?? ''}:${item.caddeSokakId ?? ''}`;
+    const key = `${item.ilId ?? ''}:${item.ilceId ?? ''}:${item.mahalleId ?? ''}:${item.caddeSokakId ?? ''}`;
     if (seen.has(key)) return;
     seen.add(key);
     result.push(item);
@@ -138,45 +159,85 @@ const flattenHizmetRowsToBolgeler = (rows: HizmetBolgeRow[], includeNames: boole
 
   for (const row of rows) {
     const b = row.bolge;
-    if (!b || !b.iller || b.iller.length === 0) continue;
+    if (!b) continue;
 
-    if (b.iller.length === 1 && b.ilceler.length === 1 && b.mahalleler.length === 1 && b.caddeSokaklar.length > 0) {
+    if (b.tumIller) {
+      pushUnique({
+        ilId: null,
+        ilceId: null,
+        mahalleId: null,
+        caddeSokakId: null,
+        ...(includeNames ? { ilAdi: 'Tüm İller' } : {})
+      });
+      continue;
+    }
+
+    if (!b.iller || b.iller.length === 0) continue;
+
+    if (b.iller.length === 1) {
       const il = b.iller[0];
-      const ilce = b.ilceler[0];
-      const mah = b.mahalleler[0];
-      for (const cad of b.caddeSokaklar) {
+      if (b.tumIlceler || b.ilceler.length === 0) {
         pushUnique({
           ilId: il.id,
-          ilceId: ilce.id,
-          mahalleId: mah.id,
-          caddeSokakId: cad.id,
-          ...(includeNames
-            ? { ilAdi: il.ad, ilceAdi: ilce.ad, mahalleAdi: mah.ad, caddeSokakAdi: cad.ad }
-            : {})
-        });
-      }
-    } else if (b.iller.length === 1 && b.ilceler.length === 1 && b.mahalleler.length > 0) {
-      const il = b.iller[0];
-      const ilce = b.ilceler[0];
-      for (const mah of b.mahalleler) {
-        pushUnique({
-          ilId: il.id,
-          ilceId: ilce.id,
-          mahalleId: mah.id,
-          caddeSokakId: null,
-          ...(includeNames ? { ilAdi: il.ad, ilceAdi: ilce.ad, mahalleAdi: mah.ad } : {})
-        });
-      }
-    } else if (b.iller.length === 1 && b.ilceler.length > 0) {
-      const il = b.iller[0];
-      for (const ilce of b.ilceler) {
-        pushUnique({
-          ilId: il.id,
-          ilceId: ilce.id,
+          ilceId: null,
           mahalleId: null,
           caddeSokakId: null,
-          ...(includeNames ? { ilAdi: il.ad, ilceAdi: ilce.ad } : {})
+          ...(includeNames ? { ilAdi: il.ad } : {})
         });
+      } else if (b.ilceler.length === 1) {
+        const ilce = b.ilceler[0];
+        if (b.tumMahalleler || b.mahalleler.length === 0) {
+          pushUnique({
+            ilId: il.id,
+            ilceId: ilce.id,
+            mahalleId: null,
+            caddeSokakId: null,
+            ...(includeNames ? { ilAdi: il.ad, ilceAdi: ilce.ad } : {})
+          });
+        } else if (b.mahalleler.length === 1) {
+          const mah = b.mahalleler[0];
+          if (b.tumCaddeSokaklar || b.caddeSokaklar.length === 0) {
+            pushUnique({
+              ilId: il.id,
+              ilceId: ilce.id,
+              mahalleId: mah.id,
+              caddeSokakId: null,
+              ...(includeNames ? { ilAdi: il.ad, ilceAdi: ilce.ad, mahalleAdi: mah.ad } : {})
+            });
+          } else {
+            for (const cad of b.caddeSokaklar) {
+              pushUnique({
+                ilId: il.id,
+                ilceId: ilce.id,
+                mahalleId: mah.id,
+                caddeSokakId: cad.id,
+                ...(includeNames
+                  ? { ilAdi: il.ad, ilceAdi: ilce.ad, mahalleAdi: mah.ad, caddeSokakAdi: cad.ad }
+                  : {})
+              });
+            }
+          }
+        } else {
+          for (const mah of b.mahalleler) {
+            pushUnique({
+              ilId: il.id,
+              ilceId: ilce.id,
+              mahalleId: mah.id,
+              caddeSokakId: null,
+              ...(includeNames ? { ilAdi: il.ad, ilceAdi: ilce.ad, mahalleAdi: mah.ad } : {})
+            });
+          }
+        }
+      } else {
+        for (const ilce of b.ilceler) {
+          pushUnique({
+            ilId: il.id,
+            ilceId: ilce.id,
+            mahalleId: null,
+            caddeSokakId: null,
+            ...(includeNames ? { ilAdi: il.ad, ilceAdi: ilce.ad } : {})
+          });
+        }
       }
     } else {
       for (const il of b.iller) {
