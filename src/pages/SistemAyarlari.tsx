@@ -43,10 +43,7 @@ import { KdvAyarlari } from '../subModules/VergiVeKdv';
 import { ParaBirimleri } from '../subModules/ParaBirimleri';
 import { KullanicilarPage } from '../subModules/KullanicilarVePersonel';
 import { RolVeYetkiler } from '../subModules/RolVeYetkiler';
-import { Markalar } from '../subModules/Markalar';
-import { UrunGruplari } from '../subModules/UrunGruplari';
-import { Birimler } from '../subModules/Birimler';
-import { OzellikTanimlari } from '../subModules/OzellikTanimlari';
+import { UrunVeHizmetAyarlari } from '../subModules/UrunVeHizmet';
 import { DepolarVeSubeler } from '../subModules/DepolarVeSubeler';
 import { KargoFirmalari } from '../subModules/KargoFirmalari';
 import { BarkodYonetimi } from '../subModules/BarkodYonetimi';
@@ -61,6 +58,7 @@ import { FiyatListeTanimlariCardView } from '../subModules/FiyatListesiTanimlari
 import { MigrationHubPage } from '../subModules/VeriAktarimi';
 import { GenelAyarlar } from '../subModules/GenelAyarlar';
 import { CariModulAyarlari } from '@akalin/customer_module';
+import { UrunHizmetModulAyarlari } from '@akalin/product_module';
 
 const coreModules: SystemSettingModule[] = [
   { 
@@ -92,39 +90,28 @@ const coreModules: SystemSettingModule[] = [
     hideHeader: true
   },
   { 
-    id: 'Markalar', 
-    name: 'Markalar', 
-    desc: 'Ürün ve hizmetlere ait üretici ve marka tanımlamaları',
-    icon: <Tags size={24} />,
-    hideHeader: true
-  },
-  { 
-    id: 'UrunGruplari', 
-    name: 'Ürün Grupları', 
-    desc: 'Ürün kategorileri ve hiyerarşik ürün grup ağacı yönetimi',
-    icon: <Layers size={24} />,
-    hideHeader: true 
-  },
-  { 
-    id: 'HizmetGruplari', 
-    name: 'Hizmet Grupları', 
-    desc: 'Hizmet kategorileri ve hizmet grup ağacı yönetimi',
-    icon: <Layers size={24} />,
-    hideHeader: true 
-  },
-  { 
-    id: 'Birimler', 
-    name: 'Birimler', 
-    desc: 'Adet, kg, metre gibi temel ölçü birimleri ve çevrim oranları',
-    icon: <Scale size={24} />,
-    hideHeader: true
-  },
-  { 
-    id: 'OzellikTanimlari', 
-    name: 'Özellik Tanımları', 
-    desc: 'Ürün ve hizmetlere özel dinamik varyant ve nitelik tanımları',
-    icon: <Sliders size={24} />,
-    hideHeader: true
+    id: 'UrunVeHizmet', 
+    name: 'Ürün ve Hizmet', 
+    desc: 'Markalar, ürün ve hizmet grupları, ölçü birimleri ve özellik tanımları',
+    keywords: 'markalar ürün grupları hizmet grupları birimler özellik tanımları',
+    icon: <Box size={24} />,
+    hideHeader: true,
+    hasOwnLayout: true,
+    aliases: [
+      'urun-ve-hizmet',
+      'UrunVeHizmetAyarlari',
+      'urun-ve-hizmet-ayarlari',
+      'Markalar',
+      'markalar',
+      'UrunGruplari',
+      'urun-gruplari',
+      'HizmetGruplari',
+      'hizmet-gruplari',
+      'Birimler',
+      'birimler',
+      'OzellikTanimlari',
+      'ozellik-tanimlari'
+    ]
   },
   { 
     id: 'Kullanicilar', 
@@ -251,7 +238,8 @@ const SistemAyarlari = () => {
     'DepolarVeSubeler': <DepolarVeSubeler />,
     'KargoFirmalari': <KargoFirmalari />,
     'BarkodYonetimi': <BarkodYonetimi />,
-    'CariModulAyarlari': <CariModulAyarlari />
+    'CariModulAyarlari': <CariModulAyarlari />,
+    'UrunHizmetModulAyarlari': <UrunHizmetModulAyarlari />
   };
 
   useEffect(() => {
@@ -295,16 +283,25 @@ const SistemAyarlari = () => {
         </div>
       );
     }
+    else if (mod.id === 'UrunHizmetModulAyarlari' || mod.bilesenId === 'UrunHizmetModulAyarlari') {
+      return (
+        <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
+          <UrunHizmetModulAyarlari />
+        </div>
+      );
+    }
     else if (mod.id === 'VergiVeKDV') content = <KdvAyarlari />;
     else if (mod.id === 'ParaBirimleri') content = <ParaBirimleri />;
     else if (mod.id === 'VeriAktarimi') return <MigrationHubPage />;
     else if (mod.id === 'BelgeAyarlari') content = <BelgeAyarlari />;
     else if (mod.id === 'GuvenlikAyarlari') content = <GuvenlikAyarlari />;
-    else if (mod.id === 'Markalar') content = <Markalar />;
-    else if (mod.id === 'UrunGruplari') content = <UrunGruplari tur={1} />;
-    else if (mod.id === 'HizmetGruplari') content = <UrunGruplari tur={2} />;
-    else if (mod.id === 'Birimler') content = <Birimler />;
-    else if (mod.id === 'OzellikTanimlari') content = <OzellikTanimlari />;
+    else if (mod.id === 'UrunVeHizmet') {
+      return (
+        <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <UrunVeHizmetAyarlari />
+        </div>
+      );
+    }
     else if (mod.id === 'Banka') {
       return (
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
@@ -338,11 +335,10 @@ const SistemAyarlari = () => {
 
     // Eğer modül BaseListPage tabanlı bir liste ise doğrudan render et (çünkü BaseListPage artık kendi surface-card penceresini ve başlığını yönetmektedir)
     const listBasedModules = [
-      'DepolarVeSubeler', 'VergiVeKDV', 'ParaBirimleri', 'Markalar', 
-      'Birimler', 'OzellikTanimlari', 'BankaHesaplari', 
+      'DepolarVeSubeler', 'VergiVeKDV', 'ParaBirimleri', 'BankaHesaplari', 
       'TuketiciKredisiFirmalari', 'GelirGiderKartlari', 'RolVeYetkiler',
       'Kullanicilar', 'KullanicilarVePersonel',
-      'FiyatListesiTanimlari', 'UrunGruplari', 'HizmetGruplari', 'BarkodYonetimi', 'KargoFirmalari'
+      'FiyatListesiTanimlari', 'BarkodYonetimi', 'KargoFirmalari'
     ];
 
     if (listBasedModules.includes(mod.id)) {

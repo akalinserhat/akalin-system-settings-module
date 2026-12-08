@@ -77,6 +77,7 @@ export * from './subModules/Markalar';
 export * from './subModules/Birimler';
 export * from './subModules/OzellikTanimlari';
 export * from './subModules/UrunGruplari';
+export * from './subModules/UrunVeHizmet';
 export * from './subModules/FiyatListesiTanimlari';
 
 // Sayfalar

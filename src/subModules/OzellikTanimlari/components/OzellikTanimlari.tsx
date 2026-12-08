@@ -5,7 +5,19 @@ import { BaseModalCrud, useTableNavigation } from '@akalin/ui';
 import { OzellikTanimForm } from '@akalin/product_module';
 import { useTranslation } from 'react-i18next';
 
-const OzellikTanimlari = () => {
+export interface OzellikTanimlariProps {
+  showBackButton?: boolean;
+  headerSync?: boolean;
+  backRoute?: string;
+  onBack?: () => void;
+}
+
+const OzellikTanimlari: React.FC<OzellikTanimlariProps> = ({
+  showBackButton,
+  headerSync,
+  backRoute,
+  onBack,
+}) => {
   const { t } = useTranslation();
   const [gruplar, setGruplar] = useState([]);
   const [refreshGruplarCounter, setRefreshGruplarCounter] = useState(0);
@@ -25,29 +37,29 @@ const OzellikTanimlari = () => {
 
   const handleGroupDelete = async (grup: any, setRefreshKey: any) => {
     if (grup.tanimlar.length > 0) {
-      alert(`'${grup.ad}' grubunu silemezsiniz çünkü altında kayıtlı ${grup.tanimlar.length} özellik bulunuyor. Lütfen önce bu özellikleri silin veya başka gruba taşıyın.`);
+      alert(t('grup_silinemez_altinda_ozellik_var', "'{{ad}}' grubunu silemezsiniz çünkü altında kayıtlı {{count}} özellik bulunuyor. Lütfen önce bu özellikleri silin veya başka gruba taşıyın.", { ad: grup.ad, count: grup.tanimlar.length }));
       return;
     }
-    if (!window.confirm(`'${grup.ad}' isimli boş grubu silmek istediğinize emin misiniz?`)) return;
+    if (!window.confirm(t('bos_grubu_sil_onay', "'{{ad}}' isimli boş grubu silmek istediğinize emin misiniz?", { ad: grup.ad }))) return;
     try {
       await axios.delete(`/api/OzellikTanimlariGruplari/${grup.id}`);
       setRefreshGruplarCounter(prev => prev + 1);
       setRefreshKey(prev => prev + 1);
-    } catch (err) {
-      alert(err.response?.data?.mesaj || 'Grup silinemedi.');
+    } catch (err: any) {
+      alert(err.response?.data?.mesaj || t('grup_silinemedi', 'Grup silinemedi.'));
     }
   };
 
   const handleGroupEdit = async (grup: any, setRefreshKey: any) => {
-    const newAd = window.prompt(`'${grup.ad}' grubunun yeni adını girin:`, grup.ad);
+    const newAd = window.prompt(t('grubu_yeni_ad_girin', "'{{ad}}' grubunun yeni adını girin:", { ad: grup.ad }), grup.ad);
     if (!newAd || newAd.trim() === '' || newAd === grup.ad) return;
 
     try {
       await axios.put(`/api/OzellikTanimlariGruplari/${grup.id}`, { ad: newAd.trim() });
       setRefreshGruplarCounter(prev => prev + 1);
       setRefreshKey(prev => prev + 1);
-    } catch (err) {
-      alert(err.response?.data?.mesaj || 'Grup güncellenemedi.');
+    } catch (err: any) {
+      alert(err.response?.data?.mesaj || t('grup_guncellenemedi', 'Grup güncellenemedi.'));
     }
   };
 
@@ -55,12 +67,12 @@ const OzellikTanimlari = () => {
     const groupedData: any[] = gruplar.map((g: any) => ({
       id: g.id,
       ad: g.ad,
-      tanimlar: data.filter(t => t.ozellikTanimiGrubuId === g.id)
+      tanimlar: data.filter((item: any) => item.ozellikTanimiGrubuId === g.id)
     }));
 
-    const unassigned = data.filter((t: any) => !t.ozellikTanimiGrubuId);
+    const unassigned = data.filter((item: any) => !item.ozellikTanimiGrubuId);
     if (unassigned.length > 0) {
-      groupedData.push({ id: 'none', ad: 'Gruplandırılmamış Özellikler', tanimlar: unassigned, isUnassigned: true });
+      groupedData.push({ id: 'none', ad: t('gruplandirilmamis_ozellikler', 'Gruplandırılmamış Özellikler'), tanimlar: unassigned, isUnassigned: true });
     }
 
     const flatDisplayTanimlar: any[] = [];
@@ -83,9 +95,9 @@ const OzellikTanimlari = () => {
             <tr>
               <th style={{ padding: '16px 24px', width: '60px', textAlign: 'center', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: '600', letterSpacing: '0.5px' }}><Sliders size={16} /></th>
               <th style={{ padding: '16px 24px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: '600', letterSpacing: '0.5px' }}>{t('auto_ozellik_kodu_adi_32a0')}</th>
-              <th style={{ padding: '16px 24px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: '600', letterSpacing: '0.5px' }}>Veri Tipi</th>
+              <th style={{ padding: '16px 24px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: '600', letterSpacing: '0.5px' }}>{t('veri_tipi', 'Veri Tipi')}</th>
               <th style={{ padding: '16px 24px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: '600', letterSpacing: '0.5px' }}>{t('auto_secenekler_1693')}</th>
-              <th style={{ padding: '16px 24px', textAlign: 'center', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: '600', letterSpacing: '0.5px' }}>Durum</th>
+              <th style={{ padding: '16px 24px', textAlign: 'center', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: '600', letterSpacing: '0.5px' }}>{t('Durum', 'Durum')}</th>
               <th style={{ padding: '16px 24px', textAlign: 'center', width: '100px', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: '600', letterSpacing: '0.5px' }}>{t('auto_islem_792e')}</th>
             </tr>
           </thead>
@@ -93,7 +105,7 @@ const OzellikTanimlari = () => {
             {groupedData.length === 0 ? (
               <tr>
                 <td colSpan={6} style={{ padding: '40px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                  Kayıtlı özellik bulunamadı.
+                  {t('kayitli_ozellik_bulunamadi', 'Kayıtlı özellik bulunamadı.')}
                 </td>
               </tr>
             ) : (
@@ -108,16 +120,16 @@ const OzellikTanimlari = () => {
                           </div>
                           <span style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-primary)' }}>{grup.ad}</span>
                           <span style={{ fontSize: '12px', color: 'var(--text-secondary)', background: 'var(--bg-primary)', padding: '2px 8px', borderRadius: '10px', marginLeft: '8px', border: '1px solid var(--glass-border)' }}>
-                            {grup.tanimlar.length} özellik
+                            {grup.tanimlar.length} {t('ozellik_adet_etiket', 'özellik')}
                           </span>
                         </div>
                         
                         {!grup.isUnassigned && (
                           <div className="group-actions" style={{ display: 'flex', gap: '8px', opacity: 0.6, transition: 'opacity 0.2s' }}>
-                            <button className="btn-icon" onClick={() => handleGroupEdit(grup, setRefreshKey)} style={{ color: 'var(--text-secondary)' }} title="Grubu Düzenle">
+                            <button className="btn-icon" onClick={() => handleGroupEdit(grup, setRefreshKey)} style={{ color: 'var(--text-secondary)' }} title={t('grubu_duzenle', 'Grubu Düzenle')}>
                               <Edit2 size={16} />
                             </button>
-                            <button className="btn-icon" onClick={() => handleGroupDelete(grup, setRefreshKey)} style={{ color: 'var(--danger)' }} title="Grubu Sil">
+                            <button className="btn-icon" onClick={() => handleGroupDelete(grup, setRefreshKey)} style={{ color: 'var(--danger)' }} title={t('grubu_sil', 'Grubu Sil')}>
                               <Trash2 size={16} />
                             </button>
                           </div>
@@ -153,7 +165,7 @@ const OzellikTanimlari = () => {
                               </span>
                               {s.varyantIcinKullanilirMi && (
                                 <span style={{ fontSize: '10px', background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', padding: '2px 6px', borderRadius: '4px', fontWeight: '700', letterSpacing: '0.5px' }}>
-                                  VARYANT BOYUTU
+                                  {t('varyant_boyutu', 'VARYANT BOYUTU')}
                                 </span>
                               )}
                             </div>
@@ -180,15 +192,15 @@ const OzellikTanimlari = () => {
                             gap: '4px'
                           }}>
                             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor' }}></span>
-                            {s.aktifMi ? 'Aktif' : 'Pasif'}
+                            {s.aktifMi ? t('Aktif', 'Aktif') : t('Pasif', 'Pasif')}
                           </span>
                         </td>
                         <td style={{ padding: '14px 24px', textAlign: 'center' }}>
                           <div style={{ display: 'flex', justifyContent: 'center', gap: '8px' }}>
-                            <button className="btn-icon" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} style={{ color: 'var(--text-secondary)' }} title="Düzenle">
+                            <button className="btn-icon" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} style={{ color: 'var(--text-secondary)' }} title={t('Düzenle', 'Düzenle')}>
                               <Edit2 size={16} />
                             </button>
-                            <button className="btn-icon" onClick={(e) => { e.stopPropagation(); handleDelete(s); }} style={{ color: 'var(--danger)' }} title="Sil">
+                            <button className="btn-icon" onClick={(e) => { e.stopPropagation(); handleDelete(s); }} style={{ color: 'var(--danger)' }} title={t('Sil', 'Sil')}>
                               <Trash2 size={16} />
                             </button>
                           </div>
@@ -212,13 +224,17 @@ const OzellikTanimlari = () => {
   return (
     <BaseModalCrud
       icon={<Sliders size={24} />}
-      title="Özellik Tanımları"
-      subtitle="Ürün ve hizmetlere bağlanacak dinamik özellikleri ve varyant boyutlarını yönetin."
+      title={t('Özellik Tanımları', 'Özellik Tanımları')}
+      subtitle={t('ozellik_tanimlari_aciklama', 'Ürün ve hizmetlere bağlanacak dinamik özellikleri ve varyant boyutlarını yönetin.')}
       apiEndpoint="/api/OzellikTanimlari"
       itemNameResolver={(item) => item.ad}
       formComponent={OzellikTanimForm}
-      modalTitlePrefix="Özellik"
+      modalTitlePrefix={t('ozellik', 'Özellik')}
       customRenderContent={customRenderContent}
+      showBackButton={showBackButton}
+      headerSync={headerSync}
+      backRoute={backRoute}
+      onBack={onBack}
     />
   );
 };

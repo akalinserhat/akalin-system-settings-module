@@ -20,12 +20,14 @@ import {
   Settings,
   RefreshCw
 } from 'lucide-react';
-import { BaseCardPage, BaseTabItem } from '@akalin/ui';
 import { 
+  BaseCardPage, 
+  BaseTabItem,
   BaseInput, 
   PhoneInput, 
   FieldError, 
-  HarfDonusumu, 
+  HarfDonusumu,
+  PageLoader,
 } from '@akalin/ui';
 import { useSystemSettingsService } from '../../../adapters/SystemSettingsServiceContext';
 import { 

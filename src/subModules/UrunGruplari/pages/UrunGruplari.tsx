@@ -20,7 +20,25 @@ const sortTreeAlphabetically = (nodes: any[]): any[] => {
     .sort((a, b) => (a.ad || '').localeCompare(b.ad || '', 'tr', { sensitivity: 'base' }));
 };
 
-const UrunGruplari = ({ tur = 1, baslik, aciklama }: { tur?: number; baslik?: string; aciklama?: string }) => {
+export interface UrunGruplariProps {
+  tur?: number;
+  baslik?: string;
+  aciklama?: string;
+  showBackButton?: boolean;
+  headerSync?: boolean;
+  backRoute?: string;
+  onBack?: () => void;
+}
+
+const UrunGruplari: React.FC<UrunGruplariProps> = ({
+  tur = 1,
+  baslik,
+  aciklama,
+  showBackButton = true,
+  headerSync = true,
+  backRoute = '/ayarlar/sistem-ayarlari',
+  onBack,
+}) => {
   const { t } = useTranslation();
   const defaultTitle = tur === 2 
     ? t('auto_hizmet_gruplari_header', 'Hizmet Grupları') 
@@ -433,10 +451,11 @@ const UrunGruplari = ({ tur = 1, baslik, aciklama }: { tur?: number; baslik?: st
       title={headerTitle}
       subtitle={headerDesc}
       icon={<Layers size={24} />}
-      baseRoute={tur === 2 ? "/ayarlar/sistem-ayarlari/HizmetGruplari" : "/ayarlar/sistem-ayarlari/UrunGruplari"}
-      backRoute="/ayarlar/sistem-ayarlari"
-      showBackButton={true}
-      headerSync={true}
+      baseRoute={tur === 2 ? "/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=hizmet-gruplari" : "/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=urun-gruplari"}
+      backRoute={backRoute}
+      showBackButton={showBackButton}
+      headerSync={headerSync}
+      onBack={onBack}
       tabs={tabs}
       activeTabId={activeTabId}
       onTabChange={(tabId) => setActiveTabId(String(tabId))}

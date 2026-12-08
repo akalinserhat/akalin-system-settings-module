@@ -10,22 +10,30 @@ export interface BirimlerProps {
   initialItems?: any[];
   onSaveMemory?: (items: any[]) => void;
   showTopHeader?: boolean;
+  showBackButton?: boolean;
+  headerSync?: boolean;
+  backRoute?: string;
+  onBack?: () => void;
 }
 
 const Birimler: React.FC<BirimlerProps> = ({
   inMemoryMode = false,
   initialItems = [],
   onSaveMemory,
-  showTopHeader = true
+  showTopHeader = true,
+  showBackButton,
+  headerSync,
+  backRoute,
+  onBack
 }) => {
   const { t } = useTranslation();
   const [birimTipleri, setBirimTipleri] = useState<any[]>([
-    { value: 1, label: 'Sayılabilir' },
-    { value: 2, label: 'Ağırlık' },
-    { value: 3, label: 'Hacim (Sıvı)' },
-    { value: 4, label: 'Uzunluk' },
-    { value: 5, label: 'Alan' },
-    { value: 6, label: 'Zaman' }
+    { value: 1, label: t('kategori_sayilabilir', 'Sayılabilir') },
+    { value: 2, label: t('birim_tipi_agirlik', 'Ağırlık') },
+    { value: 3, label: t('birim_tipi_hacim', 'Hacim (Sıvı)') },
+    { value: 4, label: t('birim_tipi_uzunluk', 'Uzunluk') },
+    { value: 5, label: t('birim_tipi_alan', 'Alan') },
+    { value: 6, label: t('birim_tipi_zaman', 'Zaman') }
   ]);
   const [memoryItems, setMemoryItems] = useState<any[]>(initialItems);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -107,12 +115,16 @@ const Birimler: React.FC<BirimlerProps> = ({
   return (
     <BaseModalCrud
       icon={<Scale size={24} />}
-      title={t('birimler_baslik', 'Birimler')}
+      title={t('Birimler', 'Birimler')}
       subtitle={t('birimler_aciklama', 'Ürün ve hizmet kartlarında kullanılacak birim tanımlarını yönetin.')}
       itemNameResolver={(item) => item.ad}
       formComponent={MemoryBirimFormWrapper}
       modalTitlePrefix={t('birim', 'Birim')}
       customRenderContent={customRenderContent}
+      showBackButton={showBackButton}
+      headerSync={headerSync}
+      backRoute={backRoute}
+      onBack={onBack}
       {...crudProps}
     />
   );

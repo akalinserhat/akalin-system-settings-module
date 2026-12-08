@@ -26,7 +26,7 @@ export const TuketiciKredisiKomisyonBelgesiFormPage = lazy(() => import('./subMo
 export const FiyatListesiTanimFormPage = lazy(() => import('./subModules/FiyatListesiTanimlari').then(m => ({ default: m.FiyatListesiTanimFormPage })));
 export const BankaHesaplariPage = lazy(() => import('./subModules/BankaHesaplari').then(m => ({ default: m.BankaHesaplariPage })));
 export const MigrationHubPage = lazy(() => import('./subModules/VeriAktarimi').then(m => ({ default: m.MigrationHubPage })));
-export const DepoFormPage = lazy(() => import('./subModules/DepolarVeSubeler').then(m => ({ default: m.DepoFormPage })));
+
 export const UrunGrupFormPage = lazy(() => import('./subModules/UrunGruplari/pages/UrunGrupFormPage'));
 
 export const createSystemSettingsModule = (
@@ -58,9 +58,6 @@ export const createSystemSettingsModule = (
     routes: [
       { path: '/ayarlar/sistem-ayarlari', element: React.createElement(withProvider(SistemAyarlariPage)), title: 'Sistem Ayarları' },
       { path: '/ayarlar/sistem-ayarlari/:moduleId', element: React.createElement(withProvider(SistemAyarlariPage)), title: 'Sistem Ayarları' },
-      { path: '/ayarlar/depolar', element: React.createElement(Navigate, { to: '/ayarlar/sistem-ayarlari/DepolarVeSubeler', replace: true }), title: 'Depolar ve Şubeler' },
-      { path: '/ayarlar/depolar/yeni', element: React.createElement(withProvider(DepoFormPage)), title: 'Yeni Depo Tanımı' },
-      { path: '/ayarlar/depolar/:id', element: React.createElement(withProvider(DepoFormPage)), title: 'Depo Tanımı Düzenle' },
       { path: '/ayarlar/kullanicilar', element: React.createElement(Navigate, { to: '/ayarlar/sistem-ayarlari/Kullanicilar', replace: true }), title: 'Kullanıcı ve Personel' },
       { path: '/ayarlar/kullanicilar/yeni', element: React.createElement(withProvider(PersonelDavetPage)), title: 'Personel Davet Et' },
       { path: '/ayarlar/kullanicilar/:id', element: React.createElement(withProvider(PersonelFormPage)), title: 'Kullanıcı Düzenle' },

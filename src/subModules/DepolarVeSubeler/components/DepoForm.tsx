@@ -5,9 +5,9 @@
  * PersonelForm / CariForm ile aynı BaseCardPage ve CSS class mimarisini kullanır.
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import axios from 'axios';
-import { Building2, MapPin, Map as MapIcon, Pencil, Trash2 } from 'lucide-react';
+import { Building2, MapPin, Map as MapIcon, Pencil, Trash2, Store, Package } from 'lucide-react';
 import {
   BaseCardPage,
   BaseInput,
@@ -22,6 +22,8 @@ import {
   BaseButton,
   EkleFloatCircleButton,
   FieldError,
+  SpreadsheetGrid,
+  UrunGrupSecici,
   useHeaderApi,
   AlertDialog
 } from '@akalin/ui';
@@ -29,10 +31,13 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { depolarService } from '@akalin/warehouse_module';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import { useMetadata } from '../../../context/MetadataContext';
 import {
+  isReyonRowEmpty,
   validateDepoField,
   validateDepoForm,
-  type DepoFormData
+  type DepoFormData,
+  type DepoReyonuFormItem
 } from '../validators/depoValidation';
 
 export interface DepoFormProps {
@@ -56,6 +61,31 @@ interface HizmetBolgeRow {
   _uid: string;
   bolge: AcikAdresBolgeValue;
 }
+
+const normalizeReyonlar = (list: any[]) =>
+  (list || [])
+    .filter((r) => Boolean(r) && !isReyonRowEmpty(r))
+    .map((r, idx) => ({
+      id: r.id ? Number(r.id) : 0,
+      ad: String(r.ad || '').trim(),
+      urunGrubuIds: Array.isArray(r.urunGrubuIds)
+        ? Array.from(new Set(r.urunGrubuIds.map(Number).filter((n: number) => !isNaN(n) && n > 0))).sort((a: number, b: number) => a - b)
+        : [],
+      konum: r.konum !== null && r.konum !== undefined && r.konum !== '' ? Number(r.konum) : null,
+      kat: r.kat !== null && r.kat !== undefined && r.kat !== '' ? Number(r.kat) : null,
+      bolge: String(r.bolge || '').trim(),
+      siraNo: r.siraNo ? Number(r.siraNo) : idx + 1
+    }));
+
+const createEmptyReyonRow = (): DepoReyonuFormItem => ({
+  id: 0,
+  _uid: `reyon-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  ad: '',
+  urunGrubuIds: [],
+  konum: null,
+  kat: null,
+  bolge: ''
+});
 
 const normalizeHizmetBolgeleri = (list: any[]) =>
   (list || [])
@@ -267,6 +297,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
   onSavingChange
 }) => {
   const { t } = useTranslation();
+  const { enums } = useMetadata();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -277,10 +308,17 @@ const DepoForm: React.FC<DepoFormProps> = ({
   const returnTo = customReturnTo || routeState?.returnTo || '/ayarlar/sistem-ayarlari/DepolarVeSubeler';
 
   const [loading, setLoading] = useState(isRouteId && !initialData && !routeState?.item);
-  const [activeTab, setActiveTab] = useState<string | number>('genel');
+  const [activeTab, setActiveTab] = useState<string | number>(() => {
+    const tabParam = new URLSearchParams(location.search).get('tab');
+    return tabParam || routeState?.activeTabId || 'genel';
+  });
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [urunGruplari, setUrunGruplari] = useState<any[]>([]);
+  const [createdBolgeler, setCreatedBolgeler] = useState<string[]>([]);
+  const urunGruplariLoadedRef = useRef(false);
   const regionListRef = useRef<HTMLDivElement>(null);
+  const reyonGridWrapperRef = useRef<HTMLDivElement>(null);
 
   const [alertDialog, setAlertDialog] = useState<{
     isOpen: boolean;
@@ -324,7 +362,8 @@ const DepoForm: React.FC<DepoFormProps> = ({
     sorumluPersonelIds: [],
     aktifMi: true,
     seriTakibiYapilirMi: false,
-    hizmetBolgeleri: []
+    hizmetBolgeleri: [],
+    reyonlar: []
   }), []);
 
   const mergeWithDefaults = (src?: any): DepoFormData => {
@@ -341,7 +380,21 @@ const DepoForm: React.FC<DepoFormProps> = ({
       adresDisKapiId: normalizeId(src.adresDisKapiId),
       adresIcKapiId: normalizeId(src.adresIcKapiId),
       sorumluPersonelIds: Array.isArray(src.sorumluPersonelIds) ? src.sorumluPersonelIds : [],
-      hizmetBolgeleri: Array.isArray(src.hizmetBolgeleri) ? src.hizmetBolgeleri : []
+      hizmetBolgeleri: Array.isArray(src.hizmetBolgeleri) ? src.hizmetBolgeleri : [],
+      reyonlar: Array.isArray(src.reyonlar)
+        ? src.reyonlar.map((r: any, idx: number) => ({
+            id: r.id ? Number(r.id) : 0,
+            _uid: r._uid || `reyon-${r.id || 'new'}-${idx}`,
+            ad: r.ad || '',
+            urunGrubuIds: Array.isArray(r.urunGrubuIds)
+              ? r.urunGrubuIds.map(Number).filter((n: number) => !isNaN(n) && n > 0)
+              : [],
+            konum: r.konum !== null && r.konum !== undefined && r.konum !== '' ? Number(r.konum) : null,
+            kat: r.kat !== null && r.kat !== undefined && r.kat !== '' ? Number(r.kat) : null,
+            bolge: r.bolge || '',
+            siraNo: r.siraNo ?? idx + 1
+          }))
+        : []
     };
   };
 
@@ -460,6 +513,30 @@ const DepoForm: React.FC<DepoFormProps> = ({
     };
   }, [formData.adresIlId, formData.adresIlceId, locationNames.ilAdi, locationNames.ilceAdi]);
 
+  useEffect(() => {
+    if (!loading && formData.tur !== 2 && activeTab === 'reyonlar') {
+      setActiveTab('genel');
+    }
+  }, [loading, formData.tur, activeTab]);
+
+  useEffect(() => {
+    if (formData.tur !== 2 || urunGruplariLoadedRef.current) return;
+    urunGruplariLoadedRef.current = true;
+    let cancelled = false;
+    axios.get('/api/UrunVeHizmetGruplari', { params: { tur: 1 } })
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res.data) ? res.data : [];
+        setUrunGruplari(list);
+      })
+      .catch(() => {
+        urunGruplariLoadedRef.current = false;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.tur]);
+
   const recordTitle = formData.ad || (effectiveId ? t('auto_depo_karti', 'Depo Kartı') : t('auto_yeni_depo', 'Yeni Depo'));
 
   useEffect(() => {
@@ -496,7 +573,9 @@ const DepoForm: React.FC<DepoFormProps> = ({
     formData.seriTakibiYapilirMi !== (originalData.seriTakibiYapilirMi ?? false) ||
     JSON.stringify(formData.sorumluPersonelIds || []) !== JSON.stringify(originalData.sorumluPersonelIds || []) ||
     JSON.stringify(normalizeHizmetBolgeleri(flattenHizmetRowsToBolgeler(hizmetRows, false))) !==
-      JSON.stringify(normalizeHizmetBolgeleri(originalData.hizmetBolgeleri));
+      JSON.stringify(normalizeHizmetBolgeleri(originalData.hizmetBolgeleri)) ||
+    JSON.stringify(formData.tur === 2 ? normalizeReyonlar(formData.reyonlar) : []) !==
+      JSON.stringify(originalData.tur === 2 ? normalizeReyonlar(originalData.reyonlar) : []);
 
   useEffect(() => {
     if (onDirtyChange) {
@@ -578,14 +657,33 @@ const DepoForm: React.FC<DepoFormProps> = ({
     const validationErrors = validateDepoForm(formData, t);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      setActiveTab('genel');
-      toast.error(t('auto_zorunlu_alanlari_doldurunuz', 'Lütfen zorunlu alanları doldurunuz.'));
+      if (validationErrors.kod || validationErrors.ad) {
+        setActiveTab('genel');
+      } else if (validationErrors.reyonlar) {
+        setActiveTab('reyonlar');
+      }
+      toast.error(validationErrors.reyonlar || t('auto_zorunlu_alanlari_doldurunuz', 'Lütfen zorunlu alanları doldurunuz.'));
       return;
     }
 
     const cleanRegions = flattenHizmetRowsToBolgeler(hizmetRows, inMemoryMode);
+    const cleanReyonlar = formData.tur === 2
+      ? (formData.reyonlar || [])
+          .filter(r => !isReyonRowEmpty(r))
+          .map((r, idx) => ({
+            id: r.id ? Number(r.id) : 0,
+            ad: (r.ad || '').trim(),
+            urunGrubuIds: Array.isArray(r.urunGrubuIds)
+              ? Array.from(new Set(r.urunGrubuIds.map(Number).filter(n => !isNaN(n) && n > 0)))
+              : [],
+            konum: r.konum !== null && r.konum !== undefined ? Number(r.konum) : null,
+            kat: r.kat !== null && r.kat !== undefined ? Number(r.kat) : null,
+            bolge: (r.bolge || '').trim() || null,
+            siraNo: idx + 1
+          }))
+      : [];
 
-    const payload: any = { ...formData, hizmetBolgeleri: cleanRegions };
+    const payload: any = { ...formData, hizmetBolgeleri: cleanRegions, reyonlar: cleanReyonlar };
     [
       'adresIlId',
       'adresIlceId',
@@ -701,6 +799,264 @@ const DepoForm: React.FC<DepoFormProps> = ({
       return updated;
     });
   };
+
+  const reyonKonumOptions = useMemo(() => {
+    const apiList = enums?.ReyonKonumu;
+    if (Array.isArray(apiList) && apiList.length > 0) {
+      return apiList.map((e: any) => ({
+        id: Number(e.value),
+        label: String(t(`reyon_konum_${String(e.name || e.value).toLowerCase()}`, String(e.label || ''))),
+        rawValue: e
+      }));
+    }
+    return [
+      { id: 1, label: String(t('reyon_konum_sol', 'Sol')) },
+      { id: 4, label: String(t('reyon_konum_ortasol', 'Orta Sol')) },
+      { id: 2, label: String(t('reyon_konum_orta', 'Orta')) },
+      { id: 5, label: String(t('reyon_konum_ortasag', 'Orta Sağ')) },
+      { id: 3, label: String(t('reyon_konum_sag', 'Sağ')) }
+    ];
+  }, [enums?.ReyonKonumu, t]);
+
+  const urunGrubuLabelMap = useMemo(() => {
+    const map = new Map<number, string>();
+    urunGruplari.forEach((g: any) => {
+      if (g?.id) map.set(Number(g.id), String(g.ad || g.Ad || `#${g.id}`));
+    });
+    return map;
+  }, [urunGruplari]);
+
+  const bolgeOptions = useMemo(() => {
+    const set = new Set<string>();
+    createdBolgeler.forEach((b) => {
+      const trimmed = b.trim();
+      if (trimmed) set.add(trimmed);
+    });
+    (formData.reyonlar || []).forEach((r) => {
+      const trimmed = String(r.bolge || '').trim();
+      if (trimmed) set.add(trimmed);
+    });
+    return Array.from(set)
+      .sort((a, b) => a.localeCompare(b, 'tr'))
+      .map((b) => ({ id: b, label: b }));
+  }, [formData.reyonlar, createdBolgeler]);
+
+  const getKatOptionsForRow = useCallback((currentKat: number | null | undefined) => {
+    const base = [
+      { id: '0', label: t('tek_kat', 'Tek Kat') },
+      ...Array.from({ length: 20 }, (_, i) => ({
+        id: String(i + 1),
+        label: String(i + 1)
+      }))
+    ];
+    if (currentKat !== null && currentKat !== undefined && currentKat > 20) {
+      base.push({ id: String(currentKat), label: String(currentKat) });
+    }
+    return base;
+  }, [t]);
+
+  const focusReyonNameInput = useCallback((rowIdx: number) => {
+    setTimeout(() => {
+      const input = reyonGridWrapperRef.current?.querySelector(
+        `tbody tr[data-row-index="${rowIdx}"] td[data-col-id="ad"] input`
+      ) as HTMLInputElement | null;
+      if (input) {
+        input.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        input.focus();
+      }
+    }, 40);
+  }, []);
+
+  const handleAddReyonRow = useCallback(() => {
+    const currentList = formData.reyonlar || [];
+    const emptyIdx = currentList.findIndex(r => isReyonRowEmpty(r));
+    if (emptyIdx !== -1) {
+      focusReyonNameInput(emptyIdx);
+      return;
+    }
+    const nextIdx = currentList.length;
+    setFormData(prev => ({
+      ...prev,
+      reyonlar: [...(prev.reyonlar || []), createEmptyReyonRow()]
+    }));
+    focusReyonNameInput(nextIdx);
+  }, [formData.reyonlar, focusReyonNameInput]);
+
+  const handleRemoveReyonRow = useCallback((idx: number) => {
+    setFormData(prev => {
+      const next = [...(prev.reyonlar || [])];
+      next.splice(idx, 1);
+      return { ...prev, reyonlar: next };
+    });
+  }, []);
+
+  const handleOpenReyonUrunleri = useCallback((row: DepoReyonuFormItem) => {
+    if (!effectiveId || !row?.id || Number(row.id) <= 0) {
+      toast(t('reyon_urunleri_once_kaydedin', 'Reyon ürünlerini tanımlamak için önce kartı kaydedin.'));
+      return;
+    }
+    navigate(`/ayarlar/depolar/${effectiveId}/reyonlar/${row.id}/urunler`, {
+      state: {
+        returnTo: location.pathname + location.search,
+        reyon: row,
+        currentFormData: formData,
+        activeTabId: 'reyonlar'
+      }
+    });
+  }, [effectiveId, formData, location.pathname, location.search, navigate, t]);
+
+  const reyonRowActions = useCallback((_row: DepoReyonuFormItem, _idx: number) => [
+    {
+      icon: <Package size={16} />,
+      label: String(t('reyon_urunleri', 'Reyon Ürünleri')),
+      onClick: (r: DepoReyonuFormItem) => handleOpenReyonUrunleri(r)
+    },
+    {
+      icon: <Trash2 size={16} />,
+      danger: true,
+      label: String(t('Satırı Sil', 'Satırı Sil')),
+      onClick: (_r: DepoReyonuFormItem, idx: number) => handleRemoveReyonRow(idx)
+    }
+  ], [handleOpenReyonUrunleri, handleRemoveReyonRow, t]);
+
+  const handleReyonChange = useCallback((idx: number, field: keyof DepoReyonuFormItem, value: any) => {
+    setFormData(prev => {
+      const next = [...(prev.reyonlar || [])];
+      if (!next[idx]) return prev;
+      next[idx] = { ...next[idx], [field]: value };
+      return { ...prev, reyonlar: next };
+    });
+    if (errors.reyonlar) {
+      setErrors(prev => {
+        const next = { ...prev };
+        delete next.reyonlar;
+        return next;
+      });
+    }
+  }, [errors.reyonlar]);
+
+  const reyonColumns = useMemo(() => [
+    {
+      id: 'siraNo',
+      header: '#',
+      width: 45,
+      align: 'center' as const,
+      render: (_row: DepoReyonuFormItem, index: number) => (
+        <div className="flex items-center justify-center h-full text-secondary font-medium text-xs">
+          {index + 1}
+        </div>
+      )
+    },
+    {
+      id: 'ad',
+      header: `${t('reyon_ismi', 'Reyon İsmi')} *`,
+      width: 210,
+      isInvalid: (row: DepoReyonuFormItem) =>
+        Boolean(errors.reyonlar && !isReyonRowEmpty(row) && !String(row.ad || '').trim()),
+      render: (row: DepoReyonuFormItem, index: number) => (
+        <BaseInput
+          type="text"
+          value={row.ad || ''}
+          onChange={(e) => handleReyonChange(index, 'ad', e.target.value)}
+          placeholder={t('reyon_ismi_ornek', 'Örn: Kadın Giyim')}
+          inputClassName="spreadsheet-cell-input"
+          error={Boolean(errors.reyonlar && !isReyonRowEmpty(row) && !String(row.ad || '').trim())}
+        />
+      )
+    },
+    {
+      id: 'urunGrubuIds',
+      header: t('reyon_urun_gruplari', 'Ürün Grupları'),
+      width: 270,
+      render: (row: DepoReyonuFormItem, index: number) => (
+        <div className="spreadsheet-cell-dropdown">
+          <UrunGrupSecici
+            multiple={true}
+            variant="grid"
+            tur={1}
+            groups={urunGruplari}
+            value={row.urunGrubuIds || []}
+            onChange={(selectedIds) => {
+              const ids = Array.isArray(selectedIds)
+                ? selectedIds.map(Number).filter(n => !isNaN(n) && n > 0)
+                : [];
+              handleReyonChange(index, 'urunGrubuIds', ids);
+            }}
+            placeholder={String(t('reyon_urun_gruplari_seciniz', 'Ürün grubu seçiniz...'))}
+            clearable={true}
+          />
+        </div>
+      )
+    },
+    {
+      id: 'konum',
+      header: t('reyon_konumu', 'Konum'),
+      width: 140,
+      render: (row: DepoReyonuFormItem, index: number) => (
+        <div className="spreadsheet-cell-dropdown">
+          <BaseDropdownSecici
+            value={row.konum ?? ''}
+            onChange={(val) => handleReyonChange(index, 'konum', val ? Number(val) : null)}
+            options={reyonKonumOptions}
+            placeholder={t('seciniz', 'Seçiniz...')}
+            clearable={true}
+            autoFocusNext={false}
+          />
+        </div>
+      )
+    },
+    {
+      id: 'kat',
+      header: t('reyon_kati', 'Kat'),
+      width: 140,
+      render: (row: DepoReyonuFormItem, index: number) => (
+        <div className="spreadsheet-cell-dropdown">
+          <BaseDropdownSecici
+            value={row.kat !== null && row.kat !== undefined ? String(row.kat) : ''}
+            onChange={(val) =>
+              handleReyonChange(
+                index,
+                'kat',
+                val !== null && val !== undefined && val !== '' ? Number(val) : null
+              )
+            }
+            options={getKatOptionsForRow(row.kat)}
+            placeholder={t('reyon_kat_seciniz', 'Kat seçiniz...')}
+            clearable={true}
+            autoFocusNext={false}
+          />
+        </div>
+      )
+    },
+    {
+      id: 'bolge',
+      header: t('reyon_bolgesi', 'Bölge'),
+      width: '100%',
+      isLastFocusable: true,
+      render: (row: DepoReyonuFormItem, index: number) => (
+        <div className="spreadsheet-cell-dropdown">
+          <BaseDropdownSecici
+            value={row.bolge || ''}
+            onChange={(val) => handleReyonChange(index, 'bolge', val ? String(val) : '')}
+            options={bolgeOptions}
+            onCreateOption={(text) => {
+              const trimmed = text.trim();
+              if (!trimmed) return;
+              setCreatedBolgeler((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
+              handleReyonChange(index, 'bolge', trimmed);
+            }}
+            createOptionLabel={(text) => String(t('reyon_bolge_olustur', '"{{text}}" ekle', { text }))}
+            createOptionActionLabel={String(t('reyon_yeni_bolge_yaz', 'Yeni bölge yaz...'))}
+            createOptionPlaceholder={String(t('reyon_bolge_ornek', 'Örn: Giriş Bölümü, Asma Tavan Üstü'))}
+            placeholder={String(t('reyon_bolge_ornek', 'Örn: Giriş Bölümü, Asma Tavan Üstü'))}
+            emptyMessage={String(t('reyon_bolge_bos', 'Bölge adı yazıp Enter\'a basın'))}
+            clearable={true}
+            autoFocusNext={false}
+          />
+        </div>
+      )
+    }
+  ], [t, errors.reyonlar, handleReyonChange, urunGruplari, reyonKonumOptions, getKatOptionsForRow, bolgeOptions]);
 
   const locationTypes = [
     { key: 'Şube', label: t('sube_unvani', 'Şube') },
@@ -857,6 +1213,74 @@ const DepoForm: React.FC<DepoFormProps> = ({
         </div>
       )
     },
+    ...(formData.tur === 2
+      ? [{
+          id: 'reyonlar',
+          label: t('reyonlar', 'Reyonlar'),
+          icon: <Store size={18} />,
+          content: (
+            <div className="dynamic-form-fields-container flex flex-col gap-16 depo-reyonlar-tab">
+              <div>
+                <h4 className="m-0 mb-4 text-15 font-700 text-primary">
+                  {t('magaza_reyonlari', 'Mağaza Reyonları')}
+                </h4>
+                <p className="m-0 text-13 text-secondary">
+                  {t('magaza_reyonlari_aciklama', 'Mağaza içerisindeki reyonları, sergilenen ürün gruplarını, konum, kat ve bölge bilgilerini tanımlayın.')}
+                </p>
+              </div>
+
+              {errors.reyonlar && (
+                <FieldError error={errors.reyonlar} />
+              )}
+
+              <div ref={reyonGridWrapperRef} className="depo-reyonlar-grid-wrapper">
+                <SpreadsheetGrid
+                  columns={reyonColumns}
+                  data={formData.reyonlar || []}
+                  onAddRow={handleAddReyonRow}
+                  onRemoveRow={handleRemoveReyonRow}
+                  rowActions={reyonRowActions}
+                  autoAddRow={true}
+                  autoAddRowWhenEmpty={false}
+                  maxOneEmptyRow={true}
+                  useFloatAddButton={true}
+                  isEmptyRow={isReyonRowEmpty}
+                  newRowFocusColId="ad"
+                  preferenceKey="DepoFormReyonlarGrid"
+                  error={errors.reyonlar}
+                  isInvalid={Boolean(errors.reyonlar)}
+                  mobileCardRender={(row: DepoReyonuFormItem) => {
+                    const konumLabel = reyonKonumOptions.find(k => Number(k.id) === Number(row.konum))?.label;
+                    const katLabel = row.kat !== null && row.kat !== undefined
+                      ? (Number(row.kat) === 0 ? t('tek_kat', 'Tek Kat') : `${row.kat}`)
+                      : null;
+                    const groupLabels = (row.urunGrubuIds || [])
+                      .map(gid => urunGrubuLabelMap.get(Number(gid)))
+                      .filter(Boolean);
+                    return (
+                      <div className="flex flex-col gap-6 p-4">
+                        <div className="font-600 text-primary">
+                          {row.ad || t('yeni_reyon', 'Yeni Reyon')}
+                        </div>
+                        {groupLabels.length > 0 && (
+                          <div className="text-12 text-secondary">
+                            {groupLabels.join(', ')}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap gap-8 text-12 text-secondary">
+                          {konumLabel && <span>{konumLabel}</span>}
+                          {katLabel && <span>{katLabel}</span>}
+                          {row.bolge && <span>{row.bolge}</span>}
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+              </div>
+            </div>
+          )
+        }]
+      : []),
     {
       id: 'hizmet',
       label: t('auto_hizmet_bolgeleri_dag_00dd', 'Hizmet Bölgeleri (Dağıtım Ağı)'),
@@ -966,7 +1390,12 @@ const DepoForm: React.FC<DepoFormProps> = ({
         onClose={handleClose}
         tabs={tabs}
         activeTabId={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={(nextTab) => {
+          setActiveTab(nextTab);
+          const params = new URLSearchParams(location.search);
+          params.set('tab', String(nextTab));
+          navigate({ pathname: location.pathname, search: params.toString() }, { replace: true, state: location.state });
+        }}
       >
         {activeTab === 'hizmet' && (
           <EkleFloatCircleButton
