@@ -801,7 +801,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
       label: t('auto_hizmet_bolgeleri_dag_00dd', 'Hizmet Bölgeleri (Dağıtım Ağı)'),
       icon: <MapIcon size={18} />,
       content: (
-        <div className="dynamic-form-fields-container depo-regions-tab flex flex-col gap-20">
+        <div className={`dynamic-form-fields-container flex flex-col gap-20 ${hizmetRows.length > 0 ? 'depo-regions-tab' : ''}`}>
           <div>
             <h4 className="m-0 mb-4 text-15 font-700 text-primary">
               {t('auto_dagitim_hizmet_aglar_a7cc', 'Dağıtım & Hizmet Ağları')}
@@ -811,10 +811,10 @@ const DepoForm: React.FC<DepoFormProps> = ({
             </p>
           </div>
 
-          <div ref={regionListRef} className="flex flex-col gap-12">
+          <div ref={regionListRef} className="depo-regions-list">
             {hizmetRows.length === 0 ? (
-              <div className="depo-empty-regions">
-                <MapIcon size={32} className="text-secondary opacity-40 mb-8" />
+              <div className="depo-regions-empty-center">
+                <MapIcon size={40} className="text-secondary opacity-40 mb-8" />
                 <h5 className="m-0 text-14 font-600 text-primary">
                   {t('auto_henuz_bir_kural_ekle_61f9', 'Henüz bir bölge kuralı eklenmemiş')}
                 </h5>
