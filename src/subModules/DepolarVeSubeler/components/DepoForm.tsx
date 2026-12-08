@@ -7,14 +7,17 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
-import { Building2, MapPin, Map, Trash2 } from 'lucide-react';
+import { Building2, MapPin, Map as MapIcon, Trash2 } from 'lucide-react';
 import {
   BaseCardPage,
   BaseInput,
   BaseDropdownSecici,
   PhoneInput,
   AcikAdresAutocomplete,
+  EMPTY_ACIK_ADRES_BOLGE,
+  buildBolgeOzet,
   type AcikAdresHierarchyPatch,
+  type AcikAdresBolgeValue,
   BaseSwitch,
   BaseButton,
   EkleFloatCircleButton,
@@ -49,14 +52,147 @@ const normalizeId = (val: unknown): string | number | null => {
   return val as string | number;
 };
 
+interface HizmetBolgeRow {
+  _uid: string;
+  bolge: AcikAdresBolgeValue;
+}
+
 const normalizeHizmetBolgeleri = (list: any[]) =>
   (list || [])
     .filter((hb) => Boolean(hb?.ilId))
     .map((hb) => ({
       ilId: Number(hb.ilId),
       ilceId: hb.ilceId ? Number(hb.ilceId) : null,
-      mahalleId: hb.mahalleId ? Number(hb.mahalleId) : null
+      mahalleId: hb.mahalleId ? Number(hb.mahalleId) : null,
+      caddeSokakId: hb.caddeSokakId ? Number(hb.caddeSokakId) : null
     }));
+
+const groupHizmetBolgeleriToRows = (list: any[]): HizmetBolgeRow[] => {
+  if (!Array.isArray(list) || list.length === 0) return [];
+  const groups = new Map<string, AcikAdresBolgeValue>();
+
+  for (const hb of list) {
+    if (!hb?.ilId) continue;
+    const ilId = Number(hb.ilId);
+    const ilAdi = hb.ilAdi || `#${ilId}`;
+    const ilceId = hb.ilceId ? Number(hb.ilceId) : null;
+    const ilceAdi = hb.ilceAdi || (ilceId ? `#${ilceId}` : '');
+    const mahalleId = hb.mahalleId ? Number(hb.mahalleId) : null;
+    const mahalleAdi = hb.mahalleAdi || (mahalleId ? `#${mahalleId}` : '');
+    const caddeSokakId = hb.caddeSokakId ? Number(hb.caddeSokakId) : null;
+    const caddeSokakAdi = hb.caddeSokakAdi || (caddeSokakId ? `#${caddeSokakId}` : '');
+
+    let groupKey = 'il:root';
+    if (caddeSokakId && mahalleId && ilceId) {
+      groupKey = `cad:${ilId}:${ilceId}:${mahalleId}`;
+    } else if (mahalleId && ilceId) {
+      groupKey = `mah:${ilId}:${ilceId}`;
+    } else if (ilceId) {
+      groupKey = `ilce:${ilId}`;
+    }
+
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, {
+        iller: [],
+        ilceler: [],
+        mahalleler: [],
+        caddeSokaklar: [],
+        ozet: ''
+      });
+    }
+
+    const g = groups.get(groupKey)!;
+    if (!g.iller.some((x) => x.id === ilId)) {
+      g.iller.push({ id: ilId, ad: ilAdi });
+    }
+    if (ilceId && !g.ilceler.some((x) => x.id === ilceId)) {
+      g.ilceler.push({ id: ilceId, ad: ilceAdi });
+    }
+    if (mahalleId && !g.mahalleler.some((x) => x.id === mahalleId)) {
+      g.mahalleler.push({ id: mahalleId, ad: mahalleAdi });
+    }
+    if (caddeSokakId && !g.caddeSokaklar.some((x) => x.id === caddeSokakId)) {
+      g.caddeSokaklar.push({ id: caddeSokakId, ad: caddeSokakAdi });
+    }
+  }
+
+  return Array.from(groups.entries()).map(([key, bolge], idx) => ({
+    _uid: `hb-grp-${key}-${idx}`,
+    bolge: {
+      ...bolge,
+      ozet: buildBolgeOzet(bolge)
+    }
+  }));
+};
+
+const flattenHizmetRowsToBolgeler = (rows: HizmetBolgeRow[], includeNames: boolean): any[] => {
+  const result: any[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (item: any) => {
+    const key = `${item.ilId}:${item.ilceId ?? ''}:${item.mahalleId ?? ''}:${item.caddeSokakId ?? ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(item);
+  };
+
+  for (const row of rows) {
+    const b = row.bolge;
+    if (!b || !b.iller || b.iller.length === 0) continue;
+
+    if (b.iller.length === 1 && b.ilceler.length === 1 && b.mahalleler.length === 1 && b.caddeSokaklar.length > 0) {
+      const il = b.iller[0];
+      const ilce = b.ilceler[0];
+      const mah = b.mahalleler[0];
+      for (const cad of b.caddeSokaklar) {
+        pushUnique({
+          ilId: il.id,
+          ilceId: ilce.id,
+          mahalleId: mah.id,
+          caddeSokakId: cad.id,
+          ...(includeNames
+            ? { ilAdi: il.ad, ilceAdi: ilce.ad, mahalleAdi: mah.ad, caddeSokakAdi: cad.ad }
+            : {})
+        });
+      }
+    } else if (b.iller.length === 1 && b.ilceler.length === 1 && b.mahalleler.length > 0) {
+      const il = b.iller[0];
+      const ilce = b.ilceler[0];
+      for (const mah of b.mahalleler) {
+        pushUnique({
+          ilId: il.id,
+          ilceId: ilce.id,
+          mahalleId: mah.id,
+          caddeSokakId: null,
+          ...(includeNames ? { ilAdi: il.ad, ilceAdi: ilce.ad, mahalleAdi: mah.ad } : {})
+        });
+      }
+    } else if (b.iller.length === 1 && b.ilceler.length > 0) {
+      const il = b.iller[0];
+      for (const ilce of b.ilceler) {
+        pushUnique({
+          ilId: il.id,
+          ilceId: ilce.id,
+          mahalleId: null,
+          caddeSokakId: null,
+          ...(includeNames ? { ilAdi: il.ad, ilceAdi: ilce.ad } : {})
+        });
+      }
+    } else {
+      for (const il of b.iller) {
+        pushUnique({
+          ilId: il.id,
+          ilceId: null,
+          mahalleId: null,
+          caddeSokakId: null,
+          ...(includeNames ? { ilAdi: il.ad } : {})
+        });
+      }
+    }
+  }
+
+  return result;
+};
 
 const DepoForm: React.FC<DepoFormProps> = ({
   initialData,
@@ -154,6 +290,9 @@ const DepoForm: React.FC<DepoFormProps> = ({
     return { ...defaultState };
   });
   const [originalData, setOriginalData] = useState<DepoFormData>(() => ({ ...formData }));
+  const [hizmetRows, setHizmetRows] = useState<HizmetBolgeRow[]>(() =>
+    groupHizmetBolgeleriToRows(formData.hizmetBolgeleri)
+  );
 
   const [locationNames, setLocationNames] = useState<{ ilAdi: string | null; ilceAdi: string | null }>(() => {
     const src = initialData || routeState?.item;
@@ -173,6 +312,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
           const loaded = mergeWithDefaults(data);
           setFormData(loaded);
           setOriginalData(loaded);
+          setHizmetRows(groupHizmetBolgeleriToRows(loaded.hizmetBolgeleri));
           setLocationNames({
             ilAdi: (data as any)?.ilAdi || null,
             ilceAdi: (data as any)?.ilceAdi || null
@@ -194,6 +334,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
       const merged = mergeWithDefaults(initialData);
       setFormData(merged);
       setOriginalData(merged);
+      setHizmetRows(groupHizmetBolgeleriToRows(merged.hizmetBolgeleri));
       setLocationNames({
         ilAdi: initialData?.ilAdi || null,
         ilceAdi: initialData?.ilceAdi || null
@@ -292,7 +433,8 @@ const DepoForm: React.FC<DepoFormProps> = ({
     formData.aktifMi !== (originalData.aktifMi ?? true) ||
     formData.seriTakibiYapilirMi !== (originalData.seriTakibiYapilirMi ?? false) ||
     JSON.stringify(formData.sorumluPersonelIds || []) !== JSON.stringify(originalData.sorumluPersonelIds || []) ||
-    JSON.stringify(normalizeHizmetBolgeleri(formData.hizmetBolgeleri)) !== JSON.stringify(normalizeHizmetBolgeleri(originalData.hizmetBolgeleri));
+    JSON.stringify(normalizeHizmetBolgeleri(flattenHizmetRowsToBolgeler(hizmetRows, false))) !==
+      JSON.stringify(normalizeHizmetBolgeleri(originalData.hizmetBolgeleri));
 
   useEffect(() => {
     if (onDirtyChange) {
@@ -379,21 +521,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
       return;
     }
 
-    const cleanRegions = (formData.hizmetBolgeleri || [])
-      .filter((hb) => Boolean(hb?.ilId))
-      .map((hb) => ({
-        ...(hb.id ? { id: hb.id } : {}),
-        ilId: Number(hb.ilId),
-        ilceId: hb.ilceId ? Number(hb.ilceId) : null,
-        mahalleId: hb.mahalleId ? Number(hb.mahalleId) : null,
-        ...(inMemoryMode
-          ? {
-              ilAdi: hb.ilAdi || null,
-              ilceAdi: hb.ilceAdi || null,
-              mahalleAdi: hb.mahalleAdi || null
-            }
-          : {})
-      }));
+    const cleanRegions = flattenHizmetRowsToBolgeler(hizmetRows, inMemoryMode);
 
     const payload: any = { ...formData, hizmetBolgeleri: cleanRegions };
     [
@@ -459,27 +587,14 @@ const DepoForm: React.FC<DepoFormProps> = ({
 
   const handleAddEmptyHizmetRegion = () => {
     const newUid = `hb-new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const nextIndex = formData.hizmetBolgeleri.length;
-    setFormData(prev => ({
+    const nextIndex = hizmetRows.length;
+    setHizmetRows(prev => [
       ...prev,
-      hizmetBolgeleri: [
-        ...prev.hizmetBolgeleri,
-        {
-          _uid: newUid,
-          ilId: null,
-          ilAdi: null,
-          ilceId: null,
-          ilceAdi: null,
-          koyId: null,
-          mahalleId: null,
-          mahalleAdi: null,
-          caddeSokakId: null,
-          disKapiId: null,
-          icKapiId: null,
-          adres: ''
-        }
-      ]
-    }));
+      {
+        _uid: newUid,
+        bolge: { ...EMPTY_ACIK_ADRES_BOLGE }
+      }
+    ]);
 
     requestAnimationFrame(() => {
       const targetRow = regionListRef.current?.querySelector(`[data-hizmet-index="${nextIndex}"]`);
@@ -491,72 +606,25 @@ const DepoForm: React.FC<DepoFormProps> = ({
     });
   };
 
-  const handleRegionAddressTextChange = (idx: number, text: string) => {
-    setFormData(prev => {
-      const updated = [...prev.hizmetBolgeleri];
+  const handleRegionBolgeChange = (idx: number, nextBolge: AcikAdresBolgeValue) => {
+    setHizmetRows(prev => {
+      const updated = [...prev];
       if (!updated[idx]) return prev;
-      updated[idx] = { ...updated[idx], adres: text };
-      return { ...prev, hizmetBolgeleri: updated };
+      updated[idx] = { ...updated[idx], bolge: nextBolge };
+      const flattened = flattenHizmetRowsToBolgeler(updated, true);
+      setFormData(fd => ({ ...fd, hizmetBolgeleri: flattened }));
+      return updated;
     });
   };
 
-  const handleRegionSelectHierarchy = (idx: number, patch: AcikAdresHierarchyPatch) => {
-    const current = formData.hizmetBolgeleri[idx] || {};
-    const nextIlId = patch.adresIlId !== undefined ? patch.adresIlId : (current.ilId ?? null);
-    const nextIlceId = patch.adresIlceId !== undefined ? patch.adresIlceId : (current.ilceId ?? null);
-    const nextKoyId = patch.adresKoyId !== undefined ? patch.adresKoyId : (current.koyId ?? null);
-    const nextMahalleId = patch.adresMahalleId !== undefined ? patch.adresMahalleId : (current.mahalleId ?? null);
-    const nextCaddeSokakId = patch.adresCaddeSokakId !== undefined ? patch.adresCaddeSokakId : null;
-    const nextDisKapiId = patch.adresDisKapiId !== undefined ? patch.adresDisKapiId : null;
-    const nextIcKapiId = patch.adresIcKapiId !== undefined ? patch.adresIcKapiId : null;
-    const itemKey = current._uid || current.id || idx;
-
-    let nextMahalleAdi: string | null = nextMahalleId ? (current.mahalleAdi ?? null) : null;
-    if (nextMahalleId && !nextCaddeSokakId && patch.adres) {
-      nextMahalleAdi = patch.adres.trim();
-    }
-
-    setFormData(prev => {
-      const updated = [...prev.hizmetBolgeleri];
-      const item = updated[idx] || {};
-      updated[idx] = {
-        ...item,
-        ilId: nextIlId ?? null,
-        ilAdi: patch.ilAdi !== undefined ? (patch.ilAdi || null) : (item.ilAdi ?? null),
-        ilceId: nextIlceId ?? null,
-        ilceAdi: patch.ilceAdi !== undefined ? (patch.ilceAdi || null) : (item.ilceAdi ?? null),
-        koyId: nextKoyId ?? null,
-        mahalleId: nextMahalleId ?? null,
-        mahalleAdi: nextMahalleAdi,
-        caddeSokakId: nextCaddeSokakId ?? null,
-        disKapiId: nextDisKapiId ?? null,
-        icKapiId: nextIcKapiId ?? null,
-        adres: patch.adres
-      };
-      return { ...prev, hizmetBolgeleri: updated };
+  const handleRemoveRegionRow = (idx: number) => {
+    setHizmetRows(prev => {
+      const updated = [...prev];
+      updated.splice(idx, 1);
+      const flattened = flattenHizmetRowsToBolgeler(updated, true);
+      setFormData(fd => ({ ...fd, hizmetBolgeleri: flattened }));
+      return updated;
     });
-
-    if (nextMahalleId && !nextMahalleAdi && nextKoyId) {
-      axios
-        .get(`/api/AdresYonetimi/Mahalleler/${Number(nextKoyId)}`)
-        .then(res => {
-          const list = Array.isArray(res.data) ? res.data : [];
-          const found = list.find((m: any) => Number(m.id) === Number(nextMahalleId));
-          if (!found) return;
-          const resolvedName = found.gorunurAd || found.ad || null;
-          if (!resolvedName) return;
-          setFormData(prev => {
-            const updated = [...prev.hizmetBolgeleri];
-            const targetIdx = updated.findIndex((hb, i) => (hb._uid || hb.id || i) === itemKey);
-            if (targetIdx === -1) return prev;
-            updated[targetIdx] = { ...updated[targetIdx], mahalleAdi: resolvedName };
-            return { ...prev, hizmetBolgeleri: updated };
-          });
-        })
-        .catch(() => {
-          // Ağ hatasında mevcut değer korunur
-        });
-    }
   };
 
   const locationTypes = [
@@ -717,7 +785,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
     {
       id: 'hizmet',
       label: t('auto_hizmet_bolgeleri_dag_00dd', 'Hizmet Bölgeleri (Dağıtım Ağı)'),
-      icon: <Map size={18} />,
+      icon: <MapIcon size={18} />,
       content: (
         <div className="dynamic-form-fields-container depo-regions-tab flex flex-col gap-20">
           <div>
@@ -730,9 +798,9 @@ const DepoForm: React.FC<DepoFormProps> = ({
           </div>
 
           <div ref={regionListRef} className="flex flex-col gap-12">
-            {formData.hizmetBolgeleri.length === 0 ? (
+            {hizmetRows.length === 0 ? (
               <div className="depo-empty-regions">
-                <Map size={32} className="text-secondary opacity-40 mb-8" />
+                <MapIcon size={32} className="text-secondary opacity-40 mb-8" />
                 <h5 className="m-0 text-14 font-600 text-primary">
                   {t('auto_henuz_bir_kural_ekle_61f9', 'Henüz bir bölge kuralı eklenmemiş')}
                 </h5>
@@ -741,11 +809,12 @@ const DepoForm: React.FC<DepoFormProps> = ({
                 </p>
               </div>
             ) : (
-              formData.hizmetBolgeleri.map((hb, idx) => {
-                const rowKey = hb._uid || (hb.id ? `hb-${hb.id}` : `hb-idx-${idx}`);
+              hizmetRows.map((row, idx) => {
+                const b = row.bolge;
+                const ozetText = b.ozet || buildBolgeOzet(b);
                 return (
                   <div
-                    key={rowKey}
+                    key={row._uid}
                     data-hizmet-index={idx}
                     className="depo-region-item depo-region-item-editable"
                   >
@@ -755,17 +824,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
                           <MapPin size={18} />
                         </div>
                         <span className="text-14 font-600 text-primary truncate">
-                          {hb.ilId ? (
-                            <>
-                              {hb.ilAdi || t('il_id_etiket', 'İl ID: {{id}}', { id: hb.ilId })}
-                              {hb.ilceAdi && ` > ${hb.ilceAdi}`}
-                              {hb.mahalleAdi && ` > ${hb.mahalleAdi}`}
-                              {!hb.ilceAdi && !hb.ilceId && ` > ${t('tum_bolgeler', 'Tüm Bölgeler')}`}
-                              {hb.ilceAdi && !hb.mahalleAdi && !hb.mahalleId && ` > ${t('tum_mahalleler', 'Tüm Mahalleler')}`}
-                            </>
-                          ) : (
-                            t('yeni_hizmet_bolgesi', 'Yeni Hizmet Bölgesi')
-                          )}
+                          {ozetText || t('yeni_hizmet_bolgesi', 'Yeni Hizmet Bölgesi')}
                         </span>
                       </div>
                       <BaseButton
@@ -774,29 +833,15 @@ const DepoForm: React.FC<DepoFormProps> = ({
                         className="text-danger p-8"
                         icon={<Trash2 size={18} />}
                         title={t('auto_sil', 'Sil')}
-                        onClick={() => {
-                          const newList = [...formData.hizmetBolgeleri];
-                          newList.splice(idx, 1);
-                          handleFieldChange('hizmetBolgeleri', newList);
-                        }}
+                        onClick={() => handleRemoveRegionRow(idx)}
                       />
                     </div>
 
                     <AcikAdresAutocomplete
-                      value={hb.adres !== undefined ? hb.adres : (hb.mahalleAdi || '')}
-                      ilId={hb.ilId ?? null}
-                      ilceId={hb.ilceId ?? null}
-                      ilAdi={hb.ilAdi ?? null}
-                      ilceAdi={hb.ilceAdi ?? null}
-                      adresKoyId={hb.koyId ?? null}
-                      adresMahalleId={hb.mahalleId ?? null}
-                      adresCaddeSokakId={hb.caddeSokakId ?? null}
-                      adresDisKapiId={hb.disKapiId ?? null}
-                      adresIcKapiId={hb.icKapiId ?? null}
+                      adresModu="bolge"
+                      bolgeValue={b}
+                      onBolgeChange={(nextBolge) => handleRegionBolgeChange(idx, nextBolge)}
                       rows={2}
-                      placeholder={t('hizmet_bolgesi_adres_placeholder', 'İl, ilçe veya mahalle arayın...')}
-                      onChange={(text) => handleRegionAddressTextChange(idx, text)}
-                      onSelectHierarchy={(patch) => handleRegionSelectHierarchy(idx, patch)}
                     />
                   </div>
                 );
