@@ -3,42 +3,34 @@
  * Depo, şube ve mağaza kartlarının genel bilgilerini, adreslerini,
  * sorumlu personellerini ve hizmet bölgelerini yönetir.
  * PersonelForm / CariForm ile aynı BaseCardPage ve CSS class mimarisini kullanır.
- * 
- * KAYDET DÜĞMESİ VE İÇERİK KONUMLANDIRMA KURALI:
- * - Kaydet düğmesi (BaseCardPage / base-page-footer) her zaman sayfanın content alanının (.base-page-content-inner) altında yer alır.
- * - İçerik sayfa görünür sınırlarını aşmadığında (kısa form): margin-top: auto sayesinde kart alanının en alt kısmına hizalanır.
- * - İçerik sayfa görünür sınırlarını aştığında (uzun form): içeriğin en altında yer alır ve sayfa ile doğal şekilde scroll eder (sabit/fixed kalmaz).
- * - Form içi tab sarmalayıcılarında veya alanlarında asla ekstra overflow-y: auto veya sabit height kullanılmamalıdır.
  */
 
-// @ts-nocheck
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import axios from 'axios';
 import { Building2, MapPin, Plus, Map, Trash2 } from 'lucide-react';
-import { BaseCardPage, AdresSeciciForm, BaseSwitch, useHeaderApi, AlertDialog } from '@akalin/ui';
+import {
+  BaseCardPage,
+  BaseInput,
+  BaseDropdownSecici,
+  PhoneInput,
+  AcikAdresAutocomplete,
+  type AcikAdresHierarchyPatch,
+  AdresSeciciForm,
+  BaseSwitch,
+  BaseButton,
+  FieldError,
+  useHeaderApi,
+  AlertDialog
+} from '@akalin/ui';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { depolarService } from '@akalin/warehouse_module';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-
-interface DepoFormData {
-  ad: string;
-  kod: string;
-  tur: number;
-  telefon?: string;
-  adres: string;
-  adresIlId: string | number | null;
-  adresIlceId: string | number | null;
-  adresBucakId: string | number | null;
-  adresKoyId: string | number | null;
-  adresMahalleId: string | number | null;
-  adresCaddeSokakId: string | number | null;
-  adresDisKapiId: string | number | null;
-  adresIcKapiId: string | number | null;
-  sorumluPersonelIds: number[];
-  aktifMi: boolean;
-  seriTakibiYapilirMi: boolean;
-  hizmetBolgeleri: any[];
-}
+import {
+  validateDepoField,
+  validateDepoForm,
+  type DepoFormData
+} from '../validators/depoValidation';
 
 export interface DepoFormProps {
   initialData?: any;
@@ -51,6 +43,11 @@ export interface DepoFormProps {
   onTitleChange?: (title: string) => void;
   onSavingChange?: (isSaving: boolean) => void;
 }
+
+const normalizeId = (val: unknown): string | number | null => {
+  if (val === '' || val === undefined || val === null) return null;
+  return val as string | number;
+};
 
 const DepoForm: React.FC<DepoFormProps> = ({
   initialData,
@@ -67,16 +64,17 @@ const DepoForm: React.FC<DepoFormProps> = ({
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const routeState = (location.state as any) || {};
 
   const isRouteId = !inMemoryMode && !!(id && id !== 'yeni' && !isNaN(Number(id)));
   const effectiveId = initialData?.id || (isRouteId ? Number(id) : null);
-  const returnTo = customReturnTo || location.state?.returnTo || '/ayarlar/sistem-ayarlari/DepolarVeSubeler';
+  const returnTo = customReturnTo || routeState?.returnTo || '/ayarlar/sistem-ayarlari/DepolarVeSubeler';
 
-  const [loading, setLoading] = useState(isRouteId && !initialData && !location.state?.item);
+  const [loading, setLoading] = useState(isRouteId && !initialData && !routeState?.item);
   const [activeTab, setActiveTab] = useState<string | number>('genel');
-  const [isAdresModalOpen, setIsAdresModalOpen] = useState(false);
   const [isHizmetModalOpen, setIsHizmetModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [alertDialog, setAlertDialog] = useState<{
     isOpen: boolean;
@@ -91,7 +89,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
     type: 'confirm',
     title: '',
     message: '',
-    confirmText: t('Evet, Çık'),
+    confirmText: t('Evet, Çık', 'Evet, Çık'),
     cancelText: t('auto_iptal', 'İptal'),
     onConfirm: null
   });
@@ -103,42 +101,73 @@ const DepoForm: React.FC<DepoFormProps> = ({
     { id: 4, adSoyad: 'Mehmet Kaya' }
   ]);
 
-  const defaultState: DepoFormData = {
+  const defaultState: DepoFormData = useMemo(() => ({
     ad: '',
     kod: '',
     tur: 3,
     telefon: '',
     adres: '',
-    adresIlId: '',
-    adresIlceId: '',
-    adresBucakId: '',
-    adresKoyId: '',
-    adresMahalleId: '',
-    adresCaddeSokakId: '',
-    adresDisKapiId: '',
-    adresIcKapiId: '',
+    adresIlId: null,
+    adresIlceId: null,
+    adresBucakId: null,
+    adresKoyId: null,
+    adresMahalleId: null,
+    adresCaddeSokakId: null,
+    adresDisKapiId: null,
+    adresIcKapiId: null,
     sorumluPersonelIds: [],
     aktifMi: true,
     seriTakibiYapilirMi: false,
     hizmetBolgeleri: []
+  }), []);
+
+  const mergeWithDefaults = (src?: any): DepoFormData => {
+    if (!src) return { ...defaultState };
+    return {
+      ...defaultState,
+      ...src,
+      adresIlId: normalizeId(src.adresIlId ?? src.ilId),
+      adresIlceId: normalizeId(src.adresIlceId ?? src.ilceId),
+      adresBucakId: normalizeId(src.adresBucakId),
+      adresKoyId: normalizeId(src.adresKoyId),
+      adresMahalleId: normalizeId(src.adresMahalleId),
+      adresCaddeSokakId: normalizeId(src.adresCaddeSokakId),
+      adresDisKapiId: normalizeId(src.adresDisKapiId),
+      adresIcKapiId: normalizeId(src.adresIcKapiId),
+      sorumluPersonelIds: Array.isArray(src.sorumluPersonelIds) ? src.sorumluPersonelIds : [],
+      hizmetBolgeleri: Array.isArray(src.hizmetBolgeleri) ? src.hizmetBolgeleri : []
+    };
   };
 
   const [formData, setFormData] = useState<DepoFormData>(() => {
-    if (initialData) return { ...defaultState, ...initialData };
-    if (location.state?.item) return { ...defaultState, ...location.state.item };
-    return defaultState;
+    if (initialData) return mergeWithDefaults(initialData);
+    if (routeState?.item) return mergeWithDefaults(routeState.item);
+    return { ...defaultState };
   });
   const [originalData, setOriginalData] = useState<DepoFormData>(() => ({ ...formData }));
+
+  const [locationNames, setLocationNames] = useState<{ ilAdi: string | null; ilceAdi: string | null }>(() => {
+    const src = initialData || routeState?.item;
+    return {
+      ilAdi: src?.ilAdi || null,
+      ilceAdi: src?.ilceAdi || null
+    };
+  });
+
   const { setHeaderBreadcrumbOptions } = useHeaderApi() || {};
 
   useEffect(() => {
-    if (isRouteId && !initialData && !location.state?.item) {
+    if (isRouteId && !initialData && !routeState?.item) {
       setLoading(true);
       depolarService.getById(Number(id))
         .then(data => {
-          const loaded = { ...defaultState, ...data };
+          const loaded = mergeWithDefaults(data);
           setFormData(loaded);
           setOriginalData(loaded);
+          setLocationNames({
+            ilAdi: (data as any)?.ilAdi || null,
+            ilceAdi: (data as any)?.ilceAdi || null
+          });
           if (onTitleChange && loaded.ad) onTitleChange(loaded.ad);
         })
         .catch(err => {
@@ -153,14 +182,73 @@ const DepoForm: React.FC<DepoFormProps> = ({
 
   useEffect(() => {
     if (initialData) {
-      const merged = { ...defaultState, ...initialData };
+      const merged = mergeWithDefaults(initialData);
       setFormData(merged);
       setOriginalData(merged);
+      setLocationNames({
+        ilAdi: initialData?.ilAdi || null,
+        ilceAdi: initialData?.ilceAdi || null
+      });
       if (onTitleChange && merged.ad) onTitleChange(merged.ad);
     }
   }, [initialData]);
 
-  const recordTitle = formData.ad || (effectiveId ? (formData.ad || t('auto_depo_karti', 'Depo Kartı')) : t('auto_yeni_depo', 'Yeni Depo'));
+  // Mevcut kayıtta adresIlId / adresIlceId varsa fakat ilAdi / ilceAdi gelmemişse
+  // AcikAdresAutocomplete chip ve görünüm modu için adları API'den çözümle.
+  useEffect(() => {
+    const ilIdNum = formData.adresIlId ? Number(formData.adresIlId) : null;
+    const ilceIdNum = formData.adresIlceId ? Number(formData.adresIlceId) : null;
+
+    if (!ilIdNum) {
+      if (locationNames.ilAdi || locationNames.ilceAdi) {
+        setLocationNames({ ilAdi: null, ilceAdi: null });
+      }
+      return;
+    }
+
+    const needIl = !locationNames.ilAdi;
+    const needIlce = Boolean(ilceIdNum) && !locationNames.ilceAdi;
+    if (!needIl && !needIlce) return;
+
+    let cancelled = false;
+    const resolveNames = async () => {
+      let nextIlAdi = locationNames.ilAdi;
+      let nextIlceAdi = locationNames.ilceAdi;
+
+      try {
+        if (needIl) {
+          const illerRes = await axios.get('/api/AdresYonetimi/Iller');
+          const illerList = Array.isArray(illerRes.data) ? illerRes.data : [];
+          const foundIl = illerList.find((item: any) => Number(item.id) === ilIdNum);
+          if (foundIl) {
+            nextIlAdi = foundIl.gorunurAd || foundIl.ad || null;
+          }
+        }
+
+        if (needIlce && ilceIdNum) {
+          const ilcelerRes = await axios.get(`/api/AdresYonetimi/Ilceler/${ilIdNum}`);
+          const ilcelerList = Array.isArray(ilcelerRes.data) ? ilcelerRes.data : [];
+          const foundIlce = ilcelerList.find((item: any) => Number(item.id) === ilceIdNum);
+          if (foundIlce) {
+            nextIlceAdi = foundIlce.gorunurAd || foundIlce.ad || null;
+          }
+        }
+
+        if (!cancelled) {
+          setLocationNames({ ilAdi: nextIlAdi, ilceAdi: nextIlceAdi });
+        }
+      } catch {
+        // Ağ hatasında mevcut değerleri koru
+      }
+    };
+
+    resolveNames();
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.adresIlId, formData.adresIlceId, locationNames.ilAdi, locationNames.ilceAdi]);
+
+  const recordTitle = formData.ad || (effectiveId ? t('auto_depo_karti', 'Depo Kartı') : t('auto_yeni_depo', 'Yeni Depo'));
 
   useEffect(() => {
     if (setHeaderBreadcrumbOptions) {
@@ -179,19 +267,51 @@ const DepoForm: React.FC<DepoFormProps> = ({
     }
   }, [formData.ad, onTitleChange]);
 
-  const isDirty = formData.ad !== (originalData.ad || '') ||
-                  formData.kod !== (originalData.kod || '') ||
-                  formData.tur !== (originalData.tur || 3) ||
-                  formData.telefon !== (originalData.telefon || '') ||
-                  formData.adres !== (originalData.adres || '') ||
-                  formData.aktifMi !== (originalData.aktifMi ?? true) ||
-                  formData.seriTakibiYapilirMi !== (originalData.seriTakibiYapilirMi ?? false);
+  const isDirty =
+    formData.ad !== (originalData.ad || '') ||
+    formData.kod !== (originalData.kod || '') ||
+    formData.tur !== (originalData.tur || 3) ||
+    (formData.telefon || '') !== (originalData.telefon || '') ||
+    (formData.adres || '') !== (originalData.adres || '') ||
+    normalizeId(formData.adresIlId) !== normalizeId(originalData.adresIlId) ||
+    normalizeId(formData.adresIlceId) !== normalizeId(originalData.adresIlceId) ||
+    normalizeId(formData.adresKoyId) !== normalizeId(originalData.adresKoyId) ||
+    normalizeId(formData.adresMahalleId) !== normalizeId(originalData.adresMahalleId) ||
+    normalizeId(formData.adresCaddeSokakId) !== normalizeId(originalData.adresCaddeSokakId) ||
+    normalizeId(formData.adresDisKapiId) !== normalizeId(originalData.adresDisKapiId) ||
+    normalizeId(formData.adresIcKapiId) !== normalizeId(originalData.adresIcKapiId) ||
+    formData.aktifMi !== (originalData.aktifMi ?? true) ||
+    formData.seriTakibiYapilirMi !== (originalData.seriTakibiYapilirMi ?? false) ||
+    JSON.stringify(formData.sorumluPersonelIds || []) !== JSON.stringify(originalData.sorumluPersonelIds || []) ||
+    JSON.stringify(formData.hizmetBolgeleri || []) !== JSON.stringify(originalData.hizmetBolgeleri || []);
 
   useEffect(() => {
     if (onDirtyChange) {
       onDirtyChange(isDirty);
     }
   }, [isDirty, onDirtyChange]);
+
+  const handleFieldChange = (field: keyof DepoFormData, value: any) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors(prev => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
+
+  const handleBlur = (field: keyof DepoFormData) => {
+    const err = validateDepoField(field, formData[field], formData, t);
+    setErrors(prev => {
+      if (err) return { ...prev, [field]: err };
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const handleTypeChange = (newTypeStr: string) => {
     let typeVal = 3;
@@ -225,9 +345,9 @@ const DepoForm: React.FC<DepoFormProps> = ({
       setAlertDialog({
         isOpen: true,
         type: 'confirm',
-        title: t('Kaydedilmemiş Değişiklikler'),
-        message: t('Kaydedilmemiş değişiklikleriniz var. Çıkmak istediğinize emin misiniz?'),
-        confirmText: t('Evet, Çık'),
+        title: t('Kaydedilmemiş Değişiklikler', 'Kaydedilmemiş Değişiklikler'),
+        message: t('common.unsaved_changes_confirm', 'Kaydedilmemiş değişiklikleriniz var. Çıkmak istediğinize emin misiniz?'),
+        confirmText: t('Evet, Çık', 'Evet, Çık'),
         cancelText: t('auto_iptal', 'İptal'),
         onConfirm: () => {
           setAlertDialog(prev => ({ ...prev, isOpen: false }));
@@ -241,14 +361,28 @@ const DepoForm: React.FC<DepoFormProps> = ({
 
   const handleSave = async (e?: any) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (!formData.ad || !formData.kod) {
-      toast.error(t('Lütfen zorunlu alanları doldurunuz.'));
+
+    const validationErrors = validateDepoForm(formData, t);
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      setActiveTab('genel');
+      toast.error(t('auto_zorunlu_alanlari_doldurunuz', 'Lütfen zorunlu alanları doldurunuz.'));
       return;
     }
+
     const payload: any = { ...formData };
-    ['adresIlId', 'adresIlceId', 'adresBucakId', 'adresKoyId',
-     'adresMahalleId', 'adresCaddeSokakId', 'adresDisKapiId', 'adresIcKapiId'
-    ].forEach(field => { if (payload[field] === '') payload[field] = null; });
+    [
+      'adresIlId',
+      'adresIlceId',
+      'adresBucakId',
+      'adresKoyId',
+      'adresMahalleId',
+      'adresCaddeSokakId',
+      'adresDisKapiId',
+      'adresIcKapiId'
+    ].forEach(field => {
+      if (payload[field] === '' || payload[field] === undefined) payload[field] = null;
+    });
 
     try {
       setIsSaving(true);
@@ -257,12 +391,14 @@ const DepoForm: React.FC<DepoFormProps> = ({
       if (inMemoryMode) {
         const savedItem = {
           ...payload,
+          ilAdi: locationNames.ilAdi,
+          ilceAdi: locationNames.ilceAdi,
           id: effectiveId || (initialData?.id || Date.now())
         };
         if (onSaveMemory) {
           onSaveMemory(savedItem);
         }
-        toast.success(t('Depo başarıyla kaydedildi.'));
+        toast.success(t('depo_basariyla_kaydedildi', 'Depo başarıyla kaydedildi.'));
         setOriginalData({ ...formData });
         if (onSuccess) {
           onSuccess(savedItem.id);
@@ -272,13 +408,13 @@ const DepoForm: React.FC<DepoFormProps> = ({
         return;
       }
 
-      let res;
+      let res: any;
       if (effectiveId) {
         res = await depolarService.update(effectiveId, { ...payload, id: effectiveId });
       } else {
         res = await depolarService.create(payload);
       }
-      toast.success(t('Depo başarıyla kaydedildi.'));
+      toast.success(t('depo_basariyla_kaydedildi', 'Depo başarıyla kaydedildi.'));
       setOriginalData({ ...formData });
       if (onSuccess) {
         onSuccess(res?.id || effectiveId);
@@ -289,35 +425,12 @@ const DepoForm: React.FC<DepoFormProps> = ({
       }
     } catch (err) {
       console.error('Kaydetme hatası:', err);
-      toast.error(t('Kayıt sırasında bir hata oluştu.'));
+      toast.error(t('kayit_sirasinda_hata_olustu', 'Kayıt sırasında bir hata oluştu.'));
     } finally {
       setIsSaving(false);
       if (onSavingChange) onSavingChange(false);
     }
   };
-
-  // Adres seçici modal — CariForm pattern: conditional early return
-  if (isAdresModalOpen) {
-    return (
-      <AdresSeciciForm
-        isOpen={true}
-        onClose={() => setIsAdresModalOpen(false)}
-        initialData={{
-          adresIlId: formData.adresIlId,
-          adresIlceId: formData.adresIlceId,
-          adresKoyId: formData.adresKoyId,
-          adresMahalleId: formData.adresMahalleId,
-          adresCaddeSokakId: formData.adresCaddeSokakId,
-          adresDisKapiId: formData.adresDisKapiId,
-          adresIcKapiId: formData.adresIcKapiId,
-        }}
-        onSave={({ ids, formattedAdres }) => {
-          setFormData(prev => ({ ...prev, ...ids, adres: formattedAdres }));
-          setIsAdresModalOpen(false);
-        }}
-      />
-    );
-  }
 
   if (isHizmetModalOpen) {
     return (
@@ -327,7 +440,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
         initialData={{}}
         onSave={({ ids, formattedAdres }) => {
           if (!ids.adresIlId) {
-            toast.error(t('En az bir İl seçmelisiniz.'));
+            toast.error(t('en_az_bir_il_secmelisiniz', 'En az bir İl seçmelisiniz.'));
             return;
           }
           const parts = formattedAdres.split('/');
@@ -353,27 +466,35 @@ const DepoForm: React.FC<DepoFormProps> = ({
     );
   }
 
+  const locationTypes = [
+    { key: 'Şube', label: t('sube_unvani', 'Şube') },
+    { key: 'Mağaza', label: t('magaza', 'Mağaza') },
+    { key: 'Depo', label: t('depo_unvani', 'Depo') },
+    { key: 'Sanal', label: t('sanal', 'Sanal') },
+    { key: 'Lojistik', label: t('lojistik', 'Lojistik') }
+  ];
+
   const tabs = [
     {
       id: 'genel',
-      label: t('Genel Bilgiler'),
+      label: t('auto_genel_bilgiler', 'Genel Bilgiler'),
       icon: <Building2 size={18} />,
       content: (
         <div className="dynamic-form-fields-container">
           <div className="form-grid">
             <div className="form-group col-span-full">
-              <label>{t('lokasyon_tipi', 'Lokasyon Tipi')}</label>
+              <label className="form-label">{t('lokasyon_tipi', 'Lokasyon Tipi')}</label>
               <div className="flex flex-wrap gap-8">
-                {['Şube', 'Mağaza', 'Depo', 'Sanal', 'Lojistik'].map(typeStr => {
-                  const isSelected = getSelectedTypeStr(formData.tur) === typeStr;
+                {locationTypes.map(typeItem => {
+                  const isSelected = getSelectedTypeStr(formData.tur) === typeItem.key;
                   return (
                     <button
-                      key={typeStr}
+                      key={typeItem.key}
                       type="button"
-                      onClick={() => handleTypeChange(typeStr)}
+                      onClick={() => handleTypeChange(typeItem.key)}
                       className={`depo-type-btn ${isSelected ? 'active' : ''}`}
                     >
-                      {typeStr}
+                      {typeItem.label}
                     </button>
                   );
                 })}
@@ -382,76 +503,105 @@ const DepoForm: React.FC<DepoFormProps> = ({
 
             {/* Kısa Kod */}
             <div className="form-group">
-              <label>{t('auto_kisa_kod__2928', 'Kısa Kod')} <span className="text-danger">*</span></label>
-              <input
+              <label className="form-label required">
+                {t('auto_kisa_kod__2928', 'Kısa Kod')}
+              </label>
+              <BaseInput
                 type="text"
-                className="form-input"
                 value={formData.kod}
-                onChange={e => setFormData({ ...formData, kod: e.target.value })}
-                placeholder="Örn: SB-001"
+                onChange={(e) => handleFieldChange('kod', e.target.value)}
+                onBlur={() => handleBlur('kod')}
+                placeholder={t('depo_kod_ornek', 'Örn: SB-001')}
+                error={Boolean(errors.kod)}
                 autoFocus
               />
+              <FieldError error={errors.kod} />
             </div>
 
             {/* Adı */}
             <div className="form-group">
-              <label>{t('auto_adi__dee3', 'Adı')} <span className="text-danger">*</span></label>
-              <input
+              <label className="form-label required">
+                {t('auto_adi__dee3', 'Adı')}
+              </label>
+              <BaseInput
                 type="text"
-                className="form-input"
                 value={formData.ad}
-                onChange={e => setFormData({ ...formData, ad: e.target.value })}
-                placeholder="Örn: Merkez Şube"
+                onChange={(e) => handleFieldChange('ad', e.target.value)}
+                onBlur={() => handleBlur('ad')}
+                placeholder={t('depo_ad_ornek', 'Örn: Merkez Şube')}
+                error={Boolean(errors.ad)}
               />
+              <FieldError error={errors.ad} />
             </div>
 
             {/* Telefon */}
             <div className="form-group">
-              <label>{t('telefon', 'Telefon')}</label>
-              <input
-                type="text"
-                className="form-input"
+              <label className="form-label">{t('telefon', 'Telefon')}</label>
+              <PhoneInput
                 value={formData.telefon || ''}
-                onChange={e => setFormData({ ...formData, telefon: e.target.value })}
-                placeholder="Örn: 0212 111 22 33"
+                onChange={(e) => handleFieldChange('telefon', typeof e === 'string' ? e : (e?.target?.value ?? ''))}
+                placeholder={t('telefon_ornek', 'Örn: 0212 111 22 33')}
               />
             </div>
 
             {/* Sorumlu Personel */}
             <div className="form-group">
-              <label>{t('sorumlu_personel', 'Sorumlu / Yetkili Personel')}</label>
-              <select
-                className="form-input"
+              <label className="form-label">{t('sorumlu_personel', 'Sorumlu / Yetkili Personel')}</label>
+              <BaseDropdownSecici
                 value={formData.sorumluPersonelIds?.length > 0 ? formData.sorumluPersonelIds[0] : ''}
-                onChange={e => {
-                  const val = e.target.value;
-                  setFormData({ ...formData, sorumluPersonelIds: val ? [parseInt(val, 10)] : [] });
-                }}
-              >
-                <option value="">{t('auto__atama_yapilmadi__62ea', '-- Atama Yapılmadı --')}</option>
-                {kullanicilar.map(k => (
-                  <option key={k.id} value={k.id}>{k.adSoyad}</option>
-                ))}
-              </select>
+                onChange={(val) =>
+                  handleFieldChange('sorumluPersonelIds', val ? [Number(val)] : [])
+                }
+                options={kullanicilar.map(k => ({ id: k.id, label: k.adSoyad }))}
+                placeholder={t('auto__atama_yapilmadi__62ea', '-- Atama Yapılmadı --')}
+                clearable={true}
+              />
             </div>
 
             {/* Adres Bilgileri */}
             <div className="form-group col-span-full">
-              <div className="flex items-center justify-between mb-8">
-                <label className="m-0">{t('adres_bilgileri', 'Adres Bilgileri')}</label>
-                <button
-                  type="button"
-                  onClick={() => setIsAdresModalOpen(true)}
-                  className="btn btn-secondary btn-sm flex items-center gap-6"
-                >
-                  <MapPin size={14} /> {t('adres_belirle', 'Adres Belirle')}
-                </button>
-              </div>
-              <div
-                className={`form-input flex items-center cursor-default min-h-44 ${formData.adres ? 'text-primary opacity-100' : 'text-secondary opacity-60'}`}
-              >
-                {formData.adres || t('adres_secilmedi', 'Adres seçilmedi...')}
-              </div>
+              <AcikAdresAutocomplete
+                label={t('Adres Bilgileri', 'Adres Bilgileri')}
+                value={formData.adres || ''}
+                ilId={formData.adresIlId ?? null}
+                ilceId={formData.adresIlceId ?? null}
+                ilAdi={locationNames.ilAdi}
+                ilceAdi={locationNames.ilceAdi}
+                adresKoyId={formData.adresKoyId ?? null}
+                adresMahalleId={formData.adresMahalleId ?? null}
+                adresCaddeSokakId={formData.adresCaddeSokakId ?? null}
+                adresDisKapiId={formData.adresDisKapiId ?? null}
+                adresIcKapiId={formData.adresIcKapiId ?? null}
+                rows={3}
+                placeholder={t('auto_acik_adres_placeholder', 'Cadde, sokak, mahalle, bina, kapı no...')}
+                onChange={(text) => handleFieldChange('adres', text)}
+                onSelectHierarchy={(patch: AcikAdresHierarchyPatch) => {
+                  const ilChanged =
+                    patch.adresIlId !== undefined &&
+                    normalizeId(patch.adresIlId) !== normalizeId(formData.adresIlId);
+                  const ilceChanged =
+                    patch.adresIlceId !== undefined &&
+                    normalizeId(patch.adresIlceId) !== normalizeId(formData.adresIlceId);
+
+                  setLocationNames(prev => ({
+                    ilAdi: patch.ilAdi !== undefined ? (patch.ilAdi || null) : prev.ilAdi,
+                    ilceAdi: patch.ilceAdi !== undefined ? (patch.ilceAdi || null) : prev.ilceAdi
+                  }));
+
+                  setFormData(prev => ({
+                    ...prev,
+                    adres: patch.adres,
+                    adresIlId: patch.adresIlId !== undefined ? patch.adresIlId : prev.adresIlId,
+                    adresIlceId: patch.adresIlceId !== undefined ? patch.adresIlceId : prev.adresIlceId,
+                    adresBucakId: ilChanged || ilceChanged ? null : prev.adresBucakId,
+                    adresKoyId: patch.adresKoyId !== undefined ? patch.adresKoyId : prev.adresKoyId,
+                    adresMahalleId: patch.adresMahalleId !== undefined ? patch.adresMahalleId : prev.adresMahalleId,
+                    adresCaddeSokakId: patch.adresCaddeSokakId !== undefined ? patch.adresCaddeSokakId : null,
+                    adresDisKapiId: patch.adresDisKapiId !== undefined ? patch.adresDisKapiId : null,
+                    adresIcKapiId: patch.adresIcKapiId !== undefined ? patch.adresIcKapiId : null
+                  }));
+                }}
+              />
             </div>
           </div>
 
@@ -460,12 +610,12 @@ const DepoForm: React.FC<DepoFormProps> = ({
             <BaseSwitch
               label={t('auto_aktif_islemlere_acik_9187', 'Aktif (İşlemlere Açık)')}
               checked={formData.aktifMi}
-              onChange={(e) => setFormData(prev => ({ ...prev, aktifMi: e.target.checked }))}
+              onChange={(e) => handleFieldChange('aktifMi', e.target.checked)}
             />
             <BaseSwitch
               label={t('auto_seri_numarali_takip__8890', 'Seri Numaralı Takip Yapılır')}
               checked={formData.seriTakibiYapilirMi}
-              onChange={(e) => setFormData(prev => ({ ...prev, seriTakibiYapilirMi: e.target.checked }))}
+              onChange={(e) => handleFieldChange('seriTakibiYapilirMi', e.target.checked)}
             />
           </div>
         </div>
@@ -473,7 +623,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
     },
     {
       id: 'hizmet',
-      label: t('Hizmet Bölgeleri (Dağıtım Ağı)'),
+      label: t('auto_hizmet_bolgeleri_dag_00dd', 'Hizmet Bölgeleri (Dağıtım Ağı)'),
       icon: <Map size={18} />,
       content: (
         <div className="dynamic-form-fields-container flex flex-col gap-20">
@@ -486,13 +636,14 @@ const DepoForm: React.FC<DepoFormProps> = ({
                 {t('hizmet_bolgeleri_aciklama', 'Bu lokasyonun hizmet verdiği adres sınırlarını belirleyin.')}
               </p>
             </div>
-            <button
+            <BaseButton
               type="button"
+              variant="primary"
+              className="btn-sm whitespace-nowrap"
+              icon={<Plus size={16} />}
+              text={t('yeni_bolge_kurali', 'Yeni Bölge Kuralı')}
               onClick={() => setIsHizmetModalOpen(true)}
-              className="btn btn-primary btn-sm flex items-center gap-6 whitespace-nowrap"
-            >
-              <Plus size={16} /> {t('yeni_bolge_kurali', 'Yeni Bölge Kuralı')}
-            </button>
+            />
           </div>
 
           <div className="flex flex-col gap-12">
@@ -517,24 +668,25 @@ const DepoForm: React.FC<DepoFormProps> = ({
                       <MapPin size={18} />
                     </div>
                     <span className="text-14 font-600 text-primary">
-                      {hb.ilAdi || `İl ID: ${hb.ilId}`}
+                      {hb.ilAdi || t('il_id_etiket', 'İl ID: {{id}}', { id: hb.ilId })}
                       {hb.ilceAdi && ` > ${hb.ilceAdi}`}
                       {hb.mahalleAdi && ` > ${hb.mahalleAdi}`}
                       {!hb.ilceAdi && !hb.ilId && ` > ${t('tum_bolgeler', 'Tüm Bölgeler')}`}
                       {hb.ilceAdi && !hb.mahalleAdi && !hb.mahalleId && ` > ${t('tum_mahalleler', 'Tüm Mahalleler')}`}
                     </span>
                   </div>
-                  <button
+                  <BaseButton
                     type="button"
+                    variant="ghost"
+                    className="text-danger p-8"
+                    icon={<Trash2 size={18} />}
+                    title={t('auto_sil', 'Sil')}
                     onClick={() => {
                       const newList = [...formData.hizmetBolgeleri];
                       newList.splice(idx, 1);
-                      setFormData({ ...formData, hizmetBolgeleri: newList });
+                      handleFieldChange('hizmetBolgeleri', newList);
                     }}
-                    className="btn btn-ghost text-danger p-8"
-                  >
-                    <Trash2 size={18} />
-                  </button>
+                  />
                 </div>
               ))
             )}
@@ -558,7 +710,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
         id="depoFormCardPage"
         onSubmit={handleSave}
         icon={<Building2 size={20} />}
-        title={effectiveId ? t('Depo / Lokasyon Kartı Düzenle') : t('Yeni Depo / Lokasyon Kartı')}
+        title={effectiveId ? t('depo_lokasyon_karti_duzenle', 'Depo / Lokasyon Kartı Düzenle') : t('yeni_depo_lokasyon_karti', 'Yeni Depo / Lokasyon Kartı')}
         subtitleLeft={t('depo_form_aciklama', 'Depo, mağaza ve şube lokasyon kartı detaylarını yapılandırın.')}
         isSaving={isSaving}
         onSave={handleSave}
@@ -578,7 +730,7 @@ const DepoForm: React.FC<DepoFormProps> = ({
           if (alertDialog.onConfirm) alertDialog.onConfirm();
           setAlertDialog(prev => ({ ...prev, isOpen: false }));
         }}
-        confirmText={alertDialog.confirmText || t('Evet, Çık')}
+        confirmText={alertDialog.confirmText || t('Evet, Çık', 'Evet, Çık')}
         cancelText={alertDialog.cancelText || t('auto_iptal', 'İptal')}
       />
     </div>
