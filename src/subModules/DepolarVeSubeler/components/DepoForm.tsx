@@ -15,9 +15,10 @@ import {
   PhoneInput,
   AcikAdresAutocomplete,
   type AcikAdresHierarchyPatch,
-  AdresSeciciForm,
+  BasePopup,
   BaseSwitch,
   BaseButton,
+  EkleFloatCircleButton,
   FieldError,
   useHeaderApi,
   AlertDialog
@@ -43,6 +44,34 @@ export interface DepoFormProps {
   onTitleChange?: (title: string) => void;
   onSavingChange?: (isSaving: boolean) => void;
 }
+
+interface HizmetBolgesiDraft {
+  ilId: number | null;
+  ilAdi: string | null;
+  ilceId: number | null;
+  ilceAdi: string | null;
+  koyId: number | null;
+  mahalleId: number | null;
+  mahalleAdi: string | null;
+  caddeSokakId: number | null;
+  disKapiId: number | null;
+  icKapiId: number | null;
+  adres: string;
+}
+
+const emptyHizmetDraft: HizmetBolgesiDraft = {
+  ilId: null,
+  ilAdi: null,
+  ilceId: null,
+  ilceAdi: null,
+  koyId: null,
+  mahalleId: null,
+  mahalleAdi: null,
+  caddeSokakId: null,
+  disKapiId: null,
+  icKapiId: null,
+  adres: ''
+};
 
 const normalizeId = (val: unknown): string | number | null => {
   if (val === '' || val === undefined || val === null) return null;
@@ -73,6 +102,9 @@ const DepoForm: React.FC<DepoFormProps> = ({
   const [loading, setLoading] = useState(isRouteId && !initialData && !routeState?.item);
   const [activeTab, setActiveTab] = useState<string | number>('genel');
   const [isHizmetModalOpen, setIsHizmetModalOpen] = useState(false);
+  const [hizmetDraft, setHizmetDraft] = useState<HizmetBolgesiDraft>(emptyHizmetDraft);
+  const [hizmetError, setHizmetError] = useState<string | null>(null);
+  const [hizmetPickerKey, setHizmetPickerKey] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -432,39 +464,100 @@ const DepoForm: React.FC<DepoFormProps> = ({
     }
   };
 
-  if (isHizmetModalOpen) {
-    return (
-      <AdresSeciciForm
-        isOpen={true}
-        onClose={() => setIsHizmetModalOpen(false)}
-        initialData={{}}
-        onSave={({ ids, formattedAdres }) => {
-          if (!ids.adresIlId) {
-            toast.error(t('en_az_bir_il_secmelisiniz', 'En az bir İl seçmelisiniz.'));
-            return;
-          }
-          const parts = formattedAdres.split('/');
-          const ilName = parts[parts.length - 1]?.trim();
-          const ilceName = parts.length > 1 ? parts[parts.length - 2]?.trim().split(' ').pop() : null;
-          setFormData(prev => ({
-            ...prev,
-            hizmetBolgeleri: [
-              ...prev.hizmetBolgeleri,
-              {
-                ilId: ids.adresIlId,
-                ilceId: ids.adresIlceId,
-                mahalleId: ids.adresMahalleId,
-                ilAdi: ilName,
-                ilceAdi: ilceName,
-                mahalleAdi: ids.adresMahalleId ? t('secili_mahalle', 'Seçili Mahalle') : null
-              }
-            ]
-          }));
-          setIsHizmetModalOpen(false);
-        }}
-      />
+  const handleOpenHizmetModal = () => {
+    setHizmetDraft(emptyHizmetDraft);
+    setHizmetError(null);
+    setHizmetPickerKey(prev => prev + 1);
+    setIsHizmetModalOpen(true);
+  };
+
+  const handleCloseHizmetModal = () => {
+    setIsHizmetModalOpen(false);
+    setHizmetError(null);
+  };
+
+  const handleHizmetSelectHierarchy = async (patch: AcikAdresHierarchyPatch) => {
+    setHizmetError(null);
+    const nextIlId = patch.adresIlId !== undefined ? patch.adresIlId : hizmetDraft.ilId;
+    const nextIlceId = patch.adresIlceId !== undefined ? patch.adresIlceId : hizmetDraft.ilceId;
+    const nextKoyId = patch.adresKoyId !== undefined ? patch.adresKoyId : hizmetDraft.koyId;
+    const nextMahalleId = patch.adresMahalleId !== undefined ? patch.adresMahalleId : hizmetDraft.mahalleId;
+    const nextCaddeSokakId = patch.adresCaddeSokakId !== undefined ? patch.adresCaddeSokakId : null;
+    const nextDisKapiId = patch.adresDisKapiId !== undefined ? patch.adresDisKapiId : null;
+    const nextIcKapiId = patch.adresIcKapiId !== undefined ? patch.adresIcKapiId : null;
+
+    let nextMahalleAdi: string | null = nextMahalleId ? hizmetDraft.mahalleAdi : null;
+    if (nextMahalleId && !nextCaddeSokakId && patch.adres) {
+      nextMahalleAdi = patch.adres.trim();
+    } else if (nextMahalleId && !nextMahalleAdi && nextKoyId) {
+      try {
+        const res = await axios.get(`/api/AdresYonetimi/Mahalleler/${Number(nextKoyId)}`);
+        const list = Array.isArray(res.data) ? res.data : [];
+        const found = list.find((m: any) => Number(m.id) === Number(nextMahalleId));
+        if (found) {
+          nextMahalleAdi = found.gorunurAd || found.ad || null;
+        }
+      } catch {
+        // Ağ hatasında mevcut değer korunur
+      }
+    }
+
+    setHizmetDraft(prev => ({
+      ...prev,
+      ilId: nextIlId ?? null,
+      ilAdi: patch.ilAdi !== undefined ? (patch.ilAdi || null) : prev.ilAdi,
+      ilceId: nextIlceId ?? null,
+      ilceAdi: patch.ilceAdi !== undefined ? (patch.ilceAdi || null) : prev.ilceAdi,
+      koyId: nextKoyId ?? null,
+      mahalleId: nextMahalleId ?? null,
+      mahalleAdi: nextMahalleAdi,
+      caddeSokakId: nextCaddeSokakId ?? null,
+      disKapiId: nextDisKapiId ?? null,
+      icKapiId: nextIcKapiId ?? null,
+      adres: patch.adres
+    }));
+  };
+
+  const handleAddHizmetRegion = (closeAfterAdd: boolean) => {
+    if (!hizmetDraft.ilId) {
+      setHizmetError(t('en_az_bir_il_secmelisiniz', 'En az bir İl seçmelisiniz.'));
+      return;
+    }
+
+    const isDuplicate = formData.hizmetBolgeleri.some(hb =>
+      Number(hb.ilId) === Number(hizmetDraft.ilId) &&
+      (hb.ilceId ? Number(hb.ilceId) : null) === (hizmetDraft.ilceId ? Number(hizmetDraft.ilceId) : null) &&
+      (hb.mahalleId ? Number(hb.mahalleId) : null) === (hizmetDraft.mahalleId ? Number(hizmetDraft.mahalleId) : null)
     );
-  }
+
+    if (isDuplicate) {
+      setHizmetError(t('bolge_zaten_ekli', 'Bu hizmet bölgesi zaten ekli.'));
+      return;
+    }
+
+    const newRegion = {
+      ilId: hizmetDraft.ilId,
+      ilceId: hizmetDraft.ilceId,
+      mahalleId: hizmetDraft.mahalleId,
+      ilAdi: hizmetDraft.ilAdi,
+      ilceAdi: hizmetDraft.ilceAdi,
+      mahalleAdi: hizmetDraft.mahalleAdi
+    };
+
+    setFormData(prev => ({
+      ...prev,
+      hizmetBolgeleri: [...prev.hizmetBolgeleri, newRegion]
+    }));
+
+    if (closeAfterAdd) {
+      handleCloseHizmetModal();
+    } else {
+      setHizmetDraft(emptyHizmetDraft);
+      setHizmetError(null);
+      setHizmetPickerKey(prev => prev + 1);
+      toast.success(t('hizmet_bolgesi_eklendi', 'Hizmet bölgesi eklendi.'));
+    }
+  };
 
   const locationTypes = [
     { key: 'Şube', label: t('sube_unvani', 'Şube') },
@@ -626,24 +719,14 @@ const DepoForm: React.FC<DepoFormProps> = ({
       label: t('auto_hizmet_bolgeleri_dag_00dd', 'Hizmet Bölgeleri (Dağıtım Ağı)'),
       icon: <Map size={18} />,
       content: (
-        <div className="dynamic-form-fields-container flex flex-col gap-20">
-          <div className="flex items-start justify-between gap-16">
-            <div>
-              <h4 className="m-0 mb-4 text-15 font-700 text-primary">
-                {t('auto_dagitim_hizmet_aglar_a7cc', 'Dağıtım & Hizmet Ağları')}
-              </h4>
-              <p className="m-0 text-13 text-secondary">
-                {t('hizmet_bolgeleri_aciklama', 'Bu lokasyonun hizmet verdiği adres sınırlarını belirleyin.')}
-              </p>
-            </div>
-            <BaseButton
-              type="button"
-              variant="primary"
-              className="btn-sm whitespace-nowrap"
-              icon={<Plus size={16} />}
-              text={t('yeni_bolge_kurali', 'Yeni Bölge Kuralı')}
-              onClick={() => setIsHizmetModalOpen(true)}
-            />
+        <div className="dynamic-form-fields-container depo-regions-tab flex flex-col gap-20">
+          <div>
+            <h4 className="m-0 mb-4 text-15 font-700 text-primary">
+              {t('auto_dagitim_hizmet_aglar_a7cc', 'Dağıtım & Hizmet Ağları')}
+            </h4>
+            <p className="m-0 text-13 text-secondary">
+              {t('hizmet_bolgeleri_aciklama', 'Bu lokasyonun hizmet verdiği adres sınırlarını belirleyin.')}
+            </p>
           </div>
 
           <div className="flex flex-col gap-12">
@@ -718,7 +801,85 @@ const DepoForm: React.FC<DepoFormProps> = ({
         tabs={tabs}
         activeTabId={activeTab}
         onTabChange={setActiveTab}
-      />
+      >
+        {activeTab === 'hizmet' && (
+          <EkleFloatCircleButton
+            onClick={handleOpenHizmetModal}
+            position="fixed-bottom-right"
+            title={t('yeni_bolge_kurali', 'Yeni Bölge Kuralı')}
+          />
+        )}
+      </BaseCardPage>
+
+      <BasePopup
+        isOpen={isHizmetModalOpen}
+        onClose={handleCloseHizmetModal}
+        title={t('yeni_bolge_kurali', 'Yeni Bölge Kuralı')}
+        size="md"
+        submitButtonText={t('ekle', 'Ekle')}
+        onSave={() => handleAddHizmetRegion(true)}
+        extraFooterLeft={
+          <BaseButton
+            type="button"
+            variant="outline"
+            icon={<Plus size={16} />}
+            text={t('ekle_ve_devam_et', 'Ekle ve Devam Et')}
+            onClick={() => handleAddHizmetRegion(false)}
+          />
+        }
+      >
+        <div className="depo-region-popup-body">
+          <p className="depo-region-popup-hint">
+            {t(
+              'hizmet_bolgesi_autocomplete_ipucu',
+              'Hizmet verilecek il, ilçe veya mahalleyi seçin. Seçimi hangi seviyede bırakırsanız alt bölgelerin tamamı kapsama dahil edilir.'
+            )}
+          </p>
+
+          <AcikAdresAutocomplete
+            key={hizmetPickerKey}
+            label={t('hizmet_verilen_adres', 'Hizmet Verilen Adres / Bölge')}
+            value={hizmetDraft.adres}
+            ilId={hizmetDraft.ilId}
+            ilceId={hizmetDraft.ilceId}
+            ilAdi={hizmetDraft.ilAdi}
+            ilceAdi={hizmetDraft.ilceAdi}
+            adresKoyId={hizmetDraft.koyId}
+            adresMahalleId={hizmetDraft.mahalleId}
+            adresCaddeSokakId={hizmetDraft.caddeSokakId}
+            adresDisKapiId={hizmetDraft.disKapiId}
+            adresIcKapiId={hizmetDraft.icKapiId}
+            rows={2}
+            error={hizmetError || undefined}
+            placeholder={t('hizmet_bolgesi_adres_placeholder', 'İl, ilçe veya mahalle arayın...')}
+            onChange={(text) => {
+              setHizmetError(null);
+              setHizmetDraft(prev => ({ ...prev, adres: text }));
+            }}
+            onSelectHierarchy={handleHizmetSelectHierarchy}
+          />
+
+          {hizmetDraft.ilId && (
+            <div className="depo-region-scope-card">
+              <div className="depo-region-icon-box">
+                <MapPin size={18} />
+              </div>
+              <div className="depo-region-scope-meta">
+                <span className="depo-region-scope-label">
+                  {t('secilen_hizmet_kapsami', 'Seçilen Hizmet Kapsamı')}
+                </span>
+                <span className="depo-region-scope-value">
+                  {hizmetDraft.ilAdi || t('il_id_etiket', 'İl ID: {{id}}', { id: hizmetDraft.ilId })}
+                  {hizmetDraft.ilceAdi && ` > ${hizmetDraft.ilceAdi}`}
+                  {hizmetDraft.mahalleAdi && ` > ${hizmetDraft.mahalleAdi}`}
+                  {!hizmetDraft.ilceId && ` > ${t('tum_bolgeler', 'Tüm Bölgeler')}`}
+                  {hizmetDraft.ilceId && !hizmetDraft.mahalleId && ` > ${t('tum_mahalleler', 'Tüm Mahalleler')}`}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </BasePopup>
 
       <AlertDialog
         isOpen={alertDialog.isOpen}
