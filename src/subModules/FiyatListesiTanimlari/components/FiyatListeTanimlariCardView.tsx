@@ -1,7 +1,7 @@
 /**
  * @file FiyatListeTanimlariCardView.tsx
  * @description
- * Fiyat listesi şablon tanımlarını (Perakende, Toptan, Alış) BaseSystemPage ve BaseSystemCard
+ * Fiyat listesi şablon tanımlarını (Toptan, Perakende ve kullanıcı tanımlı özel türler) BaseSystemPage ve BaseSystemCard
  * mimarisi ile kart görünümünde listeler; yeni ekleme (onAdd), düzenleme ve silme akışlarını yönetir.
  */
 
@@ -161,7 +161,9 @@ const FiyatListeTanimlariCardView: React.FC<FiyatListeTanimlariCardViewProps> = 
                     badge={
                       <div className="flex items-center gap-6 flex-wrap">
                         <span className="badge badge-secondary text-11">
-                          {liste.fiyatTuru === 1 ? t('Toptan', 'Toptan') : liste.fiyatTuru === 2 ? t('Alış', 'Alış') : t('Perakende', 'Perakende')}
+                          {liste.fiyatTuruAdi
+                            ? t(liste.fiyatTuruAdi, liste.fiyatTuruAdi)
+                            : (liste.fiyatTuru === 1 ? t('Toptan', 'Toptan') : t('Perakende', 'Perakende'))}
                         </span>
                         <span className="badge badge-primary text-11 flex items-center gap-4">
                           <Percent size={11} />
