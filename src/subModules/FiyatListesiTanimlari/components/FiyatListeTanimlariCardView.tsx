@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { BaseSystemPage, ActionMenu, EkleMenuButton, AlertDialog, BaseSystemCard } from '@akalin/ui';
+import { BaseSystemPage, BaseButton, AlertDialog, BaseSystemCard } from '@akalin/ui';
 import { Edit2, Trash2, Tag, Percent, Plus, RefreshCcw } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { fiyatListesiTanimlariService } from '../services/FiyatListesiTanimlariService';
@@ -89,22 +89,6 @@ const FiyatListeTanimlariCardView: React.FC<FiyatListeTanimlariCardViewProps> = 
     { id: 'Kod', label: t('FiyatListesi_kod', 'Liste Kodu'), type: 'text' }
   ], [t]);
 
-  const menuItems = [
-    {
-      id: '1',
-      label: t('FiyatListesi_yeniListEkle', 'Yeni Fiyat Listesi'),
-      icon: <Tag size={18} />,
-      onClick: (e: React.MouseEvent) => onAdd(e)
-    }
-  ];
-
-  const customAddButton = (
-    <EkleMenuButton 
-      items={menuItems}
-      storageKey="pinnedDefaultCardType_fiyatListesi"
-    />
-  );
-
   return (
     <BaseSystemPage
       title={t('FiyatListesi_sayfaBasligi', 'Fiyat Listeleri')}
@@ -117,7 +101,8 @@ const FiyatListeTanimlariCardView: React.FC<FiyatListeTanimlariCardViewProps> = 
       headerSync={headerSync}
       searchPlaceholder={t('ph_fiyat_listelerinde_ara', 'Fiyat listelerinde ara...')}
       searchableFields={searchableFields}
-      customHeaderActions={customAddButton}
+      onAdd={onAdd}
+      addButtonTitle={t('FiyatListesi_yeniListEkle', 'Yeni Fiyat Listesi')}
     >
       {({ filterItems, searchTerm, isSearching }) => {
         const filteredData = filterItems(items, (item) => [
@@ -150,14 +135,12 @@ const FiyatListeTanimlariCardView: React.FC<FiyatListeTanimlariCardViewProps> = 
                     : t('FiyatListesi_kayitYokAciklama', 'Ürün veya hizmetleriniz için özel fiyat listeleri oluşturmak üzere yeni fiyat listesi ekleyebilirsiniz.')}
                 </p>
                 {!isSearching && (
-                  <button 
-                    type="button" 
-                    className="btn btn-primary flex items-center gap-6"
-                    onClick={(e) => onAdd(e)}
-                  >
-                    <Plus size={16} />
-                    <span>{t('FiyatListesi_yeniListEkle', 'Yeni Fiyat Listesi')}</span>
-                  </button>
+                  <BaseButton
+                    variant="primary"
+                    icon={<Plus size={16} />}
+                    text={t('FiyatListesi_yeniListEkle', 'Yeni Fiyat Listesi')}
+                    onClick={onAdd}
+                  />
                 )}
               </div>
             ) : (
