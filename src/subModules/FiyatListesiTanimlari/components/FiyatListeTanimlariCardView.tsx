@@ -1,3 +1,10 @@
+/**
+ * @file FiyatListeTanimlariCardView.tsx
+ * @description
+ * Fiyat listesi şablon tanımlarını (Perakende, Toptan, Alış) BaseSystemPage ve BaseSystemCard
+ * mimarisi ile kart görünümünde listeler; yeni ekleme (onAdd), düzenleme ve silme akışlarını yönetir.
+ */
+
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -34,7 +41,7 @@ const FiyatListeTanimlariCardView: React.FC<FiyatListeTanimlariCardViewProps> = 
       if (Array.isArray(res)) {
         setItems(res);
       } else {
-        setItems(res?.items || []);
+        setItems((res as any)?.items || []);
       }
     } catch (err) {
       console.error('Fiyat listeleri yüklenemedi:', err);

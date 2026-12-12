@@ -1,4 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+/**
+ * @file FiyatListesiTanimForm.tsx
+ * @description
+ * Fiyat listesi tanımı oluşturma ve düzenleme formu. BaseCardPage / BasePopup iskeleti üzerinde
+ * liste kodu, adı, türü, para birimi, KDV durumu ve aktiflik bilgilerini yönetir.
+ */
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -11,8 +18,7 @@ import {
     BaseInput,
     BaseSwitch,
     NotInput,
-    FieldError,
-    useHeaderApi
+    FieldError
 } from '@akalin/ui';
 import { Tag } from 'lucide-react';
 import {
@@ -93,7 +99,6 @@ const FiyatListesiTanimForm: React.FC<FiyatListesiTanimFormProps> = ({
     asModal = false
 }) => {
     const { t } = useTranslation();
-    const { setHeaderBreadcrumbOptions } = useHeaderApi() || {};
     const [formData, setFormData] = useState<FiyatListesiTanimFormData>(() => {
         const defaults = getFiyatListesiTanimDefaultValues();
         if (initialData) {
@@ -117,10 +122,16 @@ const FiyatListesiTanimForm: React.FC<FiyatListesiTanimFormProps> = ({
     const adInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
+        let isMounted = true;
         axios.get('/api/ParaBirimleri')
-            .then(res => setParaBirimleri(res.data || []))
+            .then(res => {
+                if (isMounted) setParaBirimleri(Array.isArray(res.data) ? res.data : []);
+            })
             .catch(() => {});
+        return () => { isMounted = false; };
+    }, []);
 
+    useEffect(() => {
         if (initialData) {
             setFormData({
                 kod: initialData.kod || '',
@@ -137,35 +148,38 @@ const FiyatListesiTanimForm: React.FC<FiyatListesiTanimFormProps> = ({
                 .catch(() => setFormData(prev => ({ ...prev, kod: 'FT-0001' })));
         }
 
-        setTimeout(() => {
+        const focusTimer = setTimeout(() => {
             if (adInputRef.current) adInputRef.current.focus();
         }, 100);
+        return () => clearTimeout(focusTimer);
     }, [initialData]);
 
-    const handleChange = (field: keyof FiyatListesiTanimFormData, value: any) => {
-        setFormData(prev => {
-            const updated = { ...prev, [field]: value };
-            const isDirty = initialData 
-                ? updated.kod !== (initialData.kod || '') ||
-                  updated.ad !== (initialData.ad || '') ||
-                  updated.aciklama !== (initialData.aciklama || '') ||
-                  updated.fiyatTuru !== (initialData.fiyatTuru || 1) ||
-                  updated.dovizCinsi !== (initialData.dovizCinsi || 'TRY') ||
-                  updated.kdvDahilMi !== (initialData.kdvDahilMi || false) ||
-                  updated.aktifMi !== (initialData.aktifMi !== undefined ? initialData.aktifMi : true)
-                : true;
-            onDirtyChange(isDirty);
-            return updated;
-        });
+    const handleChange = useCallback((field: keyof FiyatListesiTanimFormData, value: any) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
 
-        if (errors[field]) {
-            setErrors(prev => {
-                const next = { ...prev };
-                delete next[field];
-                return next;
-            });
-        }
-    };
+        const nextData = { ...formData, [field]: value };
+        const isDirty = initialData
+            ? nextData.kod !== (initialData.kod || '') ||
+              nextData.ad !== (initialData.ad || '') ||
+              nextData.aciklama !== (initialData.aciklama || '') ||
+              nextData.fiyatTuru !== (initialData.fiyatTuru || 1) ||
+              nextData.dovizCinsi !== (initialData.dovizCinsi || 'TRY') ||
+              nextData.kdvDahilMi !== (initialData.kdvDahilMi || false) ||
+              nextData.aktifMi !== (initialData.aktifMi !== undefined ? initialData.aktifMi : true)
+            : true;
+        onDirtyChange(isDirty);
+
+        setErrors(prev => {
+            if (!prev[field]) return prev;
+            const next = { ...prev };
+            delete next[field];
+            return next;
+        });
+    }, [formData, initialData, onDirtyChange]);
+
+    const handleParaBirimiChange = useCallback((_id: any, rawValue: any) => {
+        handleChange('dovizCinsi', rawValue?.kod || 'TRY');
+    }, [handleChange]);
 
     const handleBlur = (field: keyof FiyatListesiTanimFormData) => {
         const error = validateFiyatListesiTanimField(field, formData[field], t);
@@ -212,19 +226,6 @@ const FiyatListesiTanimForm: React.FC<FiyatListesiTanimFormProps> = ({
         ? (formData.ad || t('FiyatListesi_duzenleTitle', 'Fiyat Listesi Düzenle')) 
         : t('FiyatListesi_yeniTitle', 'Yeni Fiyat Listesi');
 
-    const recordTitle = formData.ad || (isEditing ? t('FiyatListesi_duzenleTitle', 'Fiyat Listesi Düzenle') : t('FiyatListesi_yeniTitle', 'Yeni Fiyat Listesi'));
-
-    useEffect(() => {
-        if (setHeaderBreadcrumbOptions && !asModal) {
-            setHeaderBreadcrumbOptions({ recordTitle });
-        }
-        return () => {
-            if (setHeaderBreadcrumbOptions && !asModal) {
-                setHeaderBreadcrumbOptions(null);
-            }
-        };
-    }, [recordTitle, setHeaderBreadcrumbOptions, asModal]);
-
     const formContent = (
         <div className="dynamic-form-fields-container">
             <div className="form-grid">
@@ -266,7 +267,7 @@ const FiyatListesiTanimForm: React.FC<FiyatListesiTanimFormProps> = ({
                     <label className="form-label">{t('FiyatListesi_dovizCinsi', 'Para Birimi')}</label>
                     <ParaBirimiSecici
                         value={selectedParaBirimiId}
-                        onChange={(_id, rawValue) => handleChange('dovizCinsi', rawValue?.kod || 'TRY')}
+                        onChange={handleParaBirimiChange}
                         clearable={false}
                     />
                 </div>
@@ -323,7 +324,6 @@ const FiyatListesiTanimForm: React.FC<FiyatListesiTanimFormProps> = ({
             id="fiyatListesiTanimCardPage"
             title={titleText}
             subtitleLeft={formData.kod || t('FiyatListesi_sayfaAltBasligi', 'Ürün ve hizmet satış/alış fiyat listelerinin yönetimi.')}
-            subtitleRight={formData.fiyatTuru === 1 ? t('Toptan', 'Toptan') : formData.fiyatTuru === 2 ? t('Alış', 'Alış') : t('Perakende', 'Perakende')}
             icon={<Tag size={20} />}
             showBackButton={true}
             onClose={onCancel}

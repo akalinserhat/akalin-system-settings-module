@@ -1,3 +1,9 @@
+/**
+ * @file FiyatListesiTanimFormPage.tsx
+ * @description
+ * Fiyat listesi tanımı ekleme (/yeni) ve düzenleme (/duzenle/:id) rotalarını yöneten sayfa kabuğu.
+ */
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { AlertDialog } from '@akalin/ui';

@@ -4,6 +4,7 @@ import { Settings } from 'lucide-react';
 import { type IModuleDefinition } from '@akalin/module_core';
 import { SystemSettingsServiceProvider, type SystemSettingsServiceContextValue } from './adapters/SystemSettingsServiceContext';
 import { MetadataProvider } from './context/MetadataContext';
+import FiyatListesiTanimFormPageComponent from './subModules/FiyatListesiTanimlari/pages/FiyatListesiTanimFormPage';
 
 export interface CreateSystemSettingsModuleOptions {
   id?: string;
@@ -23,7 +24,7 @@ export const GelirGiderKartiFormPage = lazy(() => import('./subModules/GelirGide
 export const KdvFormPage = lazy(() => import('./subModules/VergiVeKdv').then(m => ({ default: m.KdvFormPage })));
 export const TuketiciKredisiFirmasiFormPage = lazy(() => import('./subModules/TuketiciKredisiFirmalari').then(m => ({ default: m.TuketiciKredisiFirmasiFormPage })));
 export const TuketiciKredisiKomisyonBelgesiFormPage = lazy(() => import('./subModules/TuketiciKredisiFirmalari').then(m => ({ default: m.TuketiciKredisiKomisyonBelgesiFormPage })));
-export const FiyatListesiTanimFormPage = lazy(() => import('./subModules/FiyatListesiTanimlari').then(m => ({ default: m.FiyatListesiTanimFormPage })));
+export const FiyatListesiTanimFormPage = FiyatListesiTanimFormPageComponent;
 export const BankaHesaplariPage = lazy(() => import('./subModules/BankaHesaplari').then(m => ({ default: m.BankaHesaplariPage })));
 export const MigrationHubPage = lazy(() => import('./subModules/VeriAktarimi').then(m => ({ default: m.MigrationHubPage })));
 
