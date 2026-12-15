@@ -404,15 +404,9 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
         let redirectPath = cumulativePath;
 
         if (knownSubmodule) {
-          // Eğer bu segment bir sistem ayarları alt modülü ise ve Sistem Ayarları henüz breadcrumb'ta yoksa, öncelikle Sistem & Tanımlar ve Sistem Ayarları adımlarını ekle
+          // Eğer bu segment bir sistem ayarları alt modülü ise ve Sistem Ayarları henüz breadcrumb'ta yoksa, öncelikle Sistem Ayarları adımını ekle
           const sistemAyarlariLabel = t('Sistem Ayarları');
           if (!items.some(it => it.label === sistemAyarlariLabel)) {
-            const sistemTanimlarLabel = t('Sistem & Tanımlar');
-            if (!items.some(it => it.label === sistemTanimlarLabel)) {
-              items.push({
-                label: sistemTanimlarLabel
-              });
-            }
             items.push({
               label: sistemAyarlariLabel,
               onClick: () => navigate('/ayarlar/sistem-ayarlari')
@@ -444,12 +438,6 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
         else if (seg === 'bankalar' && segments[idx + 1] === 'hesaplar') {
           const sistemAyarlariLabel = t('Sistem Ayarları');
           if (!items.some(it => it.label === sistemAyarlariLabel)) {
-            const sistemTanimlarLabel = t('Sistem & Tanımlar');
-            if (!items.some(it => it.label === sistemTanimlarLabel)) {
-              items.push({
-                label: sistemTanimlarLabel
-              });
-            }
             items.push({
               label: sistemAyarlariLabel,
               onClick: () => navigate('/ayarlar/sistem-ayarlari')
@@ -476,12 +464,6 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
           label = t('hesap_hareketleri', 'Hesap Hareketleri');
         }
         else if (seg === 'sistem-ayarlari') {
-          const sistemTanimlarLabel = t('Sistem & Tanımlar');
-          if (!items.some(it => it.label === sistemTanimlarLabel)) {
-            items.push({
-              label: sistemTanimlarLabel
-            });
-          }
           label = t('Sistem Ayarları');
           redirectPath = '/ayarlar/sistem-ayarlari';
         }

@@ -194,7 +194,7 @@ const BankaHesaplariPage: React.FC<BankaHesaplariPageProps> = ({
                       },
                       {
                         label: t('iban', 'IBAN'),
-                        value: <IbanView value={item.iban} className="text-14" icon={null} />
+                        value: <IbanView value={item.iban} className="text-12 whitespace-nowrap" icon={null} />
                       },
                       {
                         label: t('para_birimi', 'Para Birimi'),
