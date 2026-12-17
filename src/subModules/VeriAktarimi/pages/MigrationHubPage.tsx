@@ -738,7 +738,7 @@ const MigrationHubPage: React.FC = () => {
             offset,
             batchSize: stokBatchSize,
             aktarTemelKartlar: true,
-            aktarFiyatlar: true,
+            aktarFiyatlar: false,
             aktarBarkodlar: true,
             aktarBakiyeler: selectedOptions.importBakiyeler,
             importMode
